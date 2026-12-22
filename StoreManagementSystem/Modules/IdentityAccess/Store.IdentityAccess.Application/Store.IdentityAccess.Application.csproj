@@ -1,0 +1,11 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Store.IdentityAccess.Application</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Store.IdentityAccess.Domain\Store.IdentityAccess.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Store.Common\Store.Common.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Store.Contracts\Store.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Store.EventBus\Store.EventBus.csproj" />
+  </ItemGroup>
+</Project>

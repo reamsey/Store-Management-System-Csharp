@@ -1,0 +1,9 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Store.SalesPayment.Api</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\Store.SalesPayment.Infrastructure\Store.SalesPayment.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

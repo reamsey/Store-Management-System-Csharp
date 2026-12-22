@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Store.Common</RootNamespace>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,16 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+COPY Directory.Build.props Directory.Packages.props ./
+COPY BuildingBlocks/Store.Observability/ BuildingBlocks/Store.Observability/
+COPY Gateway/Store.ApiGateway/ Gateway/Store.ApiGateway/
+
+RUN dotnet restore Gateway/Store.ApiGateway/Store.ApiGateway.csproj
+RUN dotnet publish Gateway/Store.ApiGateway/Store.ApiGateway.csproj -c Release -o /app/publish --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+COPY --from=build /app/publish .
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Store.ApiGateway.dll"]

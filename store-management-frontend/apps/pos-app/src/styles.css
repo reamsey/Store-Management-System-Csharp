@@ -1,0 +1,75 @@
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --border: #e5e7eb;
+  --text: #111827;
+  --muted: #6b7280;
+  --green: #16a34a;
+  --green-dark: #15803d;
+  --green-soft: #e8f7ee;
+  --amber-soft: #fff3e0;
+  --amber-text: #c2410c;
+  --red-soft: #fee2e2;
+  --red-text: #b91c1c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 80mm thermal ticket printer layout */
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 0;
+  }
+
+  html, body {
+    width: 80mm;
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .app-shell {
+    display: none !important;
+  }
+
+  .modal-backdrop {
+    position: static !important;
+    background: #fff !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  .modal {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 4mm !important;
+  }
+
+  .modal h3,
+  .modal-actions {
+    display: none !important;
+  }
+
+  .receipt-paper {
+    border: none !important;
+    background: #fff !important;
+    padding: 0 !important;
+    font-size: 11px !important;
+    width: 100% !important;
+  }
+}

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>Store.Api</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="StackExchange.Redis" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\BuildingBlocks\Store.Common\Store.Common.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\Store.EventBus\Store.EventBus.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\Store.Observability\Store.Observability.csproj" />
+    <ProjectReference Include="..\..\Modules\IdentityAccess\Store.IdentityAccess.Api\Store.IdentityAccess.Api.csproj" />
+    <ProjectReference Include="..\..\Modules\Business\Store.Business.Api\Store.Business.Api.csproj" />
+    <ProjectReference Include="..\..\Modules\Product\Store.Product.Api\Store.Product.Api.csproj" />
+    <ProjectReference Include="..\..\Modules\Inventory\Store.Inventory.Api\Store.Inventory.Api.csproj" />
+    <ProjectReference Include="..\..\Modules\Purchase\Store.Purchase.Api\Store.Purchase.Api.csproj" />
+    <ProjectReference Include="..\..\Modules\SalesPayment\Store.SalesPayment.Api\Store.SalesPayment.Api.csproj" />
+  </ItemGroup>
+</Project>

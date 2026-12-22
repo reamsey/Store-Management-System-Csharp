@@ -1,0 +1,82 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "newProjectRoot": "apps",
+  "projects": {
+    "owner-portal": {
+      "projectType": "application",
+      "root": "apps/owner-portal",
+      "sourceRoot": "apps/owner-portal/src",
+      "prefix": "owner",
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:application",
+          "options": {
+            "outputPath": "dist/owner-portal",
+            "index": "apps/owner-portal/src/index.html",
+            "browser": "apps/owner-portal/src/main.ts",
+            "polyfills": ["zone.js"],
+            "tsConfig": "tsconfig.json",
+            "styles": ["apps/owner-portal/src/styles.css"]
+          }
+        },
+        "serve": {
+          "builder": "@angular-devkit/build-angular:dev-server",
+          "options": {
+            "buildTarget": "owner-portal:build"
+          }
+        }
+      }
+    },
+    "pos-app": {
+      "projectType": "application",
+      "root": "apps/pos-app",
+      "sourceRoot": "apps/pos-app/src",
+      "prefix": "pos",
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:application",
+          "options": {
+            "outputPath": "dist/pos-app",
+            "index": "apps/pos-app/src/index.html",
+            "browser": "apps/pos-app/src/main.ts",
+            "polyfills": ["zone.js"],
+            "tsConfig": "tsconfig.json",
+            "styles": ["apps/pos-app/src/styles.css"]
+          }
+        },
+        "serve": {
+          "builder": "@angular-devkit/build-angular:dev-server",
+          "options": {
+            "buildTarget": "pos-app:build"
+          }
+        }
+      }
+    },
+    "admin-portal": {
+      "projectType": "application",
+      "root": "apps/admin-portal",
+      "sourceRoot": "apps/admin-portal/src",
+      "prefix": "admin",
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:application",
+          "options": {
+            "outputPath": "dist/admin-portal",
+            "index": "apps/admin-portal/src/index.html",
+            "browser": "apps/admin-portal/src/main.ts",
+            "polyfills": ["zone.js"],
+            "tsConfig": "tsconfig.json",
+            "styles": ["apps/admin-portal/src/styles.css"]
+          }
+        },
+        "serve": {
+          "builder": "@angular-devkit/build-angular:dev-server",
+          "options": {
+            "buildTarget": "admin-portal:build"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+:root {
+  --navy: #0b1b3a;
+  --navy-hover: #132852;
+  --blue: #1a73e8;
+  --blue-dark: #1558b0;
+  --bg-page: #f2f5fb;
+  --card: #ffffff;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --muted: #64748b;
+  --kpi-blue-bg: #e7f0ff;
+  --kpi-blue-fg: #1d4ed8;
+  --kpi-green-bg: #e6f7ee;
+  --kpi-green-fg: #059669;
+  --kpi-purple-bg: #f1e8ff;
+  --kpi-purple-fg: #7c3aed;
+  --kpi-orange-bg: #fff2e2;
+  --kpi-orange-fg: #ea580c;
+  --red: #ef4444;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-page);
+  color: var(--text);
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

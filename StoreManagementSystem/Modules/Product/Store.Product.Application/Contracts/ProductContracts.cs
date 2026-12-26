@@ -29,6 +29,20 @@ public sealed record CreateProductRequest(
     string? PrimaryMediaKey = null,
     string? IdempotencyKey = null);
 
+public sealed record UpdateProductRequest(
+    Guid CategoryId,
+    string Sku,
+    string Barcode,
+    string Name,
+    decimal CostPrice,
+    decimal BasePrice,
+    string UnitCode = "PCS",
+    decimal TaxRatePercent = 0,
+    bool TrackInventory = true,
+    string? Description = null,
+    string? PrimaryMediaKey = null,
+    bool IsActive = true);
+
 public sealed record ProductDto(
     Guid Id,
     Guid BusinessId,

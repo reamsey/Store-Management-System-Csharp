@@ -88,6 +88,20 @@ interface OfflineQueuedSale {
   lastError?: string;
 }
 
+interface SalesHistoryRow {
+  id: string;
+  receiptNumber: string;
+  completedAt: string;
+  totalAmount: number;
+  subtotal: number;
+  discountTotal: number;
+  taxTotal: number;
+  status: number;
+  currency: string;
+  items: { productId: string; quantity: number; unitPrice: number; discountAmount: number; lineTotal: number }[];
+  payments: { method: number; amount: number }[];
+}
+
 type PaymentMode = 'cash' | 'card' | 'qr' | 'split';
 
 const CATEGORIES = [
@@ -261,6 +275,12 @@ const DEMO_SHIFT_ID = '01a29780-acaa-7925-8614-fbc426062979';
 
     .cart-items { flex: 1; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
     .cart-line { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: #fafafa; }
+    .cart-line.oos { border: 1.5px solid #ef4444; background: #fef2f2; }
+    .cart-line.oos .line-name { color: #b91c1c; }
+    .oos-badge {
+      display: inline-block; font-size: 9.5px; font-weight: 800; background: #dc2626; color: #fff;
+      padding: 1px 6px; border-radius: 4px; margin-left: 5px; letter-spacing: 0.02em;
+    }
     .line-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .line-name { font-size: 12.5px; font-weight: 700; }
     .line-sub { font-size: 11px; color: var(--muted); }
@@ -674,6 +694,109 @@ const DEMO_SHIFT_ID = '01a29780-acaa-7925-8614-fbc426062979';
               }
             </div>
           </main>
+        } @else if (activeSide() === 'history') {
+          <main class="catalog" style="overflow-y: auto;">
+            <div class="panel-card" style="max-width: 980px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+                <div>
+                  <h2 style="margin: 0; font-size: 16px;">Sales Report by Invoice ID ({{ filteredSalesHistory().length }})</h2>
+                  <p style="margin: 3px 0 0; font-size: 12px; color: var(--muted);">
+                    Search invoices from <code>GET /api/v1/sales</code>, reprint 80mm receipt, or process a return.
+                  </p>
+                </div>
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                  <input
+                    type="text"
+                    [(ngModel)]="invoiceSearch"
+                    placeholder="Search Invoice / Receipt ID..."
+                    style="width: 210px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12.5px;" />
+                  <select
+                    [ngModel]="invoiceSortKey()"
+                    (ngModelChange)="invoiceSortKey.set($event)"
+                    style="padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12.5px; background: #fff;">
+                    <option value="date-desc">Newest First</option>
+                    <option value="date-asc">Oldest First</option>
+                    <option value="total-desc">Highest Total</option>
+                    <option value="total-asc">Lowest Total</option>
+                    <option value="items-desc">Most Items</option>
+                    <option value="id-asc">Invoice ID (A–Z)</option>
+                    <option value="id-desc">Invoice ID (Z–A)</option>
+                  </select>
+                  <button type="button" class="btn-quick" style="padding: 8px 12px;" (click)="loadSalesHistory()">Refresh</button>
+                  <button type="button" class="btn-top" (click)="activeSide.set('pos')">Back to POS</button>
+                </div>
+              </div>
+
+              <div class="summary-row" style="margin-bottom: 12px; padding: 9px 12px; background: #e8f7ee; border: 1px solid #bbf7d0; border-radius: 8px;">
+                <strong>Total Matching Sales ({{ filteredSalesHistory().length }} invoices):</strong>
+                <strong style="color: #15803d; font-size: 14px;">
+                  {{ filteredSalesHistoryTotal() | currency }}
+                  <small style="font-weight: 600; color: #166534;">
+                    (≈ ៛{{ (filteredSalesHistoryTotal() * exchangeRate) | number: '1.0-0' }})
+                  </small>
+                </strong>
+              </div>
+
+              <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+                  <thead>
+                    <tr style="border-bottom: 2px solid var(--border); text-align: left; color: var(--muted); font-size: 11px;">
+                      <th style="padding: 8px; cursor: pointer; user-select: none;" (click)="toggleInvoiceSort('id')">
+                        INVOICE / RECEIPT ID {{ invoiceSortArrow('id') }}
+                      </th>
+                      <th style="padding: 8px; cursor: pointer; user-select: none;" (click)="toggleInvoiceSort('date')">
+                        DATE &amp; TIME {{ invoiceSortArrow('date') }}
+                      </th>
+                      <th style="padding: 8px; cursor: pointer; user-select: none;" (click)="toggleInvoiceSort('items')">
+                        ITEMS {{ invoiceSortArrow('items') }}
+                      </th>
+                      <th style="padding: 8px;">PAYMENT</th>
+                      <th style="padding: 8px; text-align: right; cursor: pointer; user-select: none;" (click)="toggleInvoiceSort('total')">
+                        TOTAL {{ invoiceSortArrow('total') }}
+                      </th>
+                      <th style="padding: 8px;">STATUS</th>
+                      <th style="padding: 8px; text-align: right;">ACTIONS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (s of filteredSalesHistory(); track s.id) {
+                      <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 9px 8px;">
+                          <strong><code>{{ s.receiptNumber }}</code></strong>
+                          <div style="font-size: 10px; color: #9ca3af;">{{ s.id.slice(0, 12) }}…</div>
+                        </td>
+                        <td style="padding: 9px 8px;">{{ s.completedAt | date: 'short' }}</td>
+                        <td style="padding: 9px 8px;">{{ s.items.length }} item(s)</td>
+                        <td style="padding: 9px 8px;">{{ paymentMethodLabel(s.payments) }}</td>
+                        <td style="padding: 9px 8px; text-align: right;">
+                          <strong>{{ s.totalAmount | currency }}</strong>
+                        </td>
+                        <td style="padding: 9px 8px;">
+                          <span class="stock-pill" [class.low]="s.status !== 1">
+                            {{ s.status === 1 ? 'Completed' : (s.status === 2 ? 'Part Refund' : 'Refunded') }}
+                          </span>
+                        </td>
+                        <td style="padding: 9px 8px; text-align: right; white-space: nowrap;">
+                          <button type="button" class="btn-top" style="padding: 4px 8px; font-size: 11.5px;" (click)="reprintInvoice(s)">
+                            🖨 Reprint
+                          </button>
+                          <button type="button" class="btn-return" style="padding: 4px 8px; font-size: 11.5px; margin-left: 5px;" (click)="startReturnForInvoice(s)">
+                            Return
+                          </button>
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="7" style="text-align: center; padding: 24px; color: var(--muted);">
+                          No invoices match "{{ invoiceSearch }}".
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </main>
         } @else if (activeSide() === 'held') {
           <main class="catalog">
             <div class="panel-card">
@@ -779,10 +902,15 @@ const DEMO_SHIFT_ID = '01a29780-acaa-7925-8614-fbc426062979';
 
             <div class="cart-items">
               @for (line of cart(); track line.item.id) {
-                <div class="cart-line">
+                <div class="cart-line" [class.oos]="isLineOutOfStock(line)">
                   <div class="line-top">
                     <div>
-                      <div class="line-name">{{ line.item.name }}</div>
+                      <div class="line-name">
+                        {{ line.item.name }}
+                        @if (isLineOutOfStock(line)) {
+                          <span class="oos-badge">OUT OF STOCK</span>
+                        }
+                      </div>
                       <div class="line-sub">{{ line.item.price | currency }} × {{ line.quantity }}</div>
                     </div>
                     <div class="qty-controls">
@@ -873,7 +1001,7 @@ const DEMO_SHIFT_ID = '01a29780-acaa-7925-8614-fbc426062979';
               }
 
               <div class="action-bar">
-                <button type="button" class="btn-hold" (click)="holdSale()" [disabled]="cart().length === 0">Hold</button>
+                <button type="button" class="btn-hold" (click)="holdSale()" [disabled]="cart().length === 0" title="Hold current sale (F4)">Hold (F4)</button>
                 <button type="button" class="btn-return" (click)="showReturnModal.set(true)">Return</button>
                 <button type="button" class="btn-clear" (click)="clearCart()" title="Clear cart">🗑</button>
                 <button type="button" class="btn-pay" [disabled]="cart().length === 0 || submitting()" (click)="payAndPrint()">
@@ -891,6 +1019,11 @@ const DEMO_SHIFT_ID = '01a29780-acaa-7925-8614-fbc426062979';
       <div class="modal-backdrop" (click)="cancelReceiptModal()">
         <div class="modal" style="max-width: 460px;" (click)="$event.stopPropagation()">
           <h3 style="margin: 0 0 10px;">Confirm Payment — {{ r.receiptNumber }}</h3>
+          @if (confirmError()) {
+            <div class="msg err" style="margin-bottom: 10px; font-weight: 600;">
+              ⚠ {{ confirmError() }}
+            </div>
+          }
           <div class="receipt-paper">
             <div style="text-align: center; font-weight: 700; margin-bottom: 6px;">STORE POS SOLUTION</div>
             <div class="receipt-row"><span>Date</span><span>{{ r.date }}</span></div>
@@ -1085,6 +1218,16 @@ export class AppComponent implements OnInit, OnDestroy {
     if (event.key === 'F2') {
       event.preventDefault();
       this.focusBarcodeScanner();
+    } else if (event.key === 'F4') {
+      event.preventDefault();
+      if (this.cart().length > 0) {
+        this.holdSale();
+      } else {
+        this.activeSide.set('held');
+      }
+    } else if (event.key === 'F8') {
+      event.preventDefault();
+      this.activeSide.set(this.activeSide() === 'held' ? 'pos' : 'held');
     }
   }
 
@@ -1161,6 +1304,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly submitting = signal(false);
   readonly statusMessage = signal('');
   readonly statusIsError = signal(false);
+  readonly confirmError = signal('');
   readonly showReturnModal = signal(false);
   readonly receipt = signal<ReceiptData | null>(null);
   readonly openShiftReport = signal<OpenShiftReport | null>(null);
@@ -1170,26 +1314,42 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly syncing = signal(false);
   readonly lastSyncedAt = signal('');
 
+  // Sales History / Report by Invoice ID
+  invoiceSearch = '';
+  readonly invoiceSortKey = signal<'date-desc' | 'date-asc' | 'total-desc' | 'total-asc' | 'items-desc' | 'id-asc' | 'id-desc'>('date-desc');
+  readonly salesHistory = signal<SalesHistoryRow[]>([]);
+  readonly filteredSalesHistory = computed(() => {
+    const q = this.invoiceSearch.trim().toLowerCase();
+    const list = !q
+      ? [...this.salesHistory()]
+      : this.salesHistory().filter(
+          (s) => s.receiptNumber.toLowerCase().includes(q) || s.id.toLowerCase().includes(q)
+        );
+    switch (this.invoiceSortKey()) {
+      case 'date-asc':
+        return list.sort((a, b) => a.completedAt.localeCompare(b.completedAt));
+      case 'total-desc':
+        return list.sort((a, b) => b.totalAmount - a.totalAmount);
+      case 'total-asc':
+        return list.sort((a, b) => a.totalAmount - b.totalAmount);
+      case 'items-desc':
+        return list.sort((a, b) => b.items.length - a.items.length);
+      case 'id-asc':
+        return list.sort((a, b) => a.receiptNumber.localeCompare(b.receiptNumber));
+      case 'id-desc':
+        return list.sort((a, b) => b.receiptNumber.localeCompare(a.receiptNumber));
+      default:
+        return list.sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+    }
+  });
+  readonly filteredSalesHistoryTotal = computed(() =>
+    +this.filteredSalesHistory().reduce((sum, s) => sum + (Number(s.totalAmount) || 0), 0).toFixed(2)
+  );
+
   readonly clockTime = signal('');
   readonly clockDate = signal('');
 
-  readonly catalog = signal<CatalogItem[]>([
-    { id: 'demo-belt', name: 'Belt', sku: 'ACC-1001', barcode: '1001', category: 'Accessories', price: 18.00, stock: 42, icon: '🥋', tint: '#f3f4f6' },
-    { id: 'demo-jeans', name: 'Blue Jeans', sku: 'CLO-1002', barcode: '1002', category: 'Clothing', price: 45.00, stock: 27, icon: '👖', tint: '#eff6ff' },
-    { id: 'demo-coke', name: 'Coca Cola 500ml', sku: 'BEV-1003', barcode: '1003', category: 'Beverages', price: 1.50, stock: 297, icon: '🥤', tint: '#fef2f2' },
-    { id: 'demo-dress', name: 'Ladies Dress', sku: 'CLO-1004', barcode: '1004', category: 'Clothing', price: 38.00, stock: 23, icon: '👗', tint: '#fdf2f8' },
-    { id: 'demo-low', name: 'Low Stock Item', sku: 'GRO-1005', barcode: '1005', category: 'Groceries', price: 4.50, stock: 3, icon: '⚠️', tint: '#ecfdf5' },
-    { id: 'demo-tshirt', name: "Men's T-Shirt", sku: 'CLO-1006', barcode: '1006', category: 'Clothing', price: 15.00, stock: 49, icon: '👕', tint: '#f3f4f6' },
-    { id: 'demo-milk', name: 'Milk Powder 400g', sku: 'GRO-1007', barcode: '1007', category: 'Groceries', price: 8.50, stock: 78, icon: '🥛', tint: '#f0f9ff' },
-    { id: 'demo-water', name: 'Mineral Water 1L', sku: 'BEV-1008', barcode: '1008', category: 'Beverages', price: 0.80, stock: 499, icon: '💧', tint: '#ecfeff' },
-    { id: 'demo-juice', name: 'Orange Juice 1L', sku: 'BEV-1009', barcode: '1009', category: 'Beverages', price: 4.20, stock: 58, icon: '🧃', tint: '#fff7ed' },
-    { id: 'demo-power', name: 'Power Bank', sku: 'ELC-1010', barcode: '1010', category: 'Electronics', price: 25.00, stock: 14, icon: '🔋', tint: '#f5f3ff' },
-    { id: 'demo-rice', name: 'Rice 1kg', sku: 'GRO-1011', barcode: '1011', category: 'Groceries', price: 2.50, stock: 64, icon: '🌾', tint: '#fefce8' },
-    { id: 'demo-sugar', name: 'Sugar 1kg', sku: 'GRO-1012', barcode: '1012', category: 'Groceries', price: 2.80, stock: 80, icon: '🧂', tint: '#f9fafb' },
-    { id: 'demo-glasses', name: 'Sunglasses', sku: 'ACC-1013', barcode: '1013', category: 'Accessories', price: 12.00, stock: 32, icon: '🕶', tint: '#f3f4f6' },
-    { id: 'demo-usb', name: 'USB Cable', sku: 'ELC-1014', barcode: '1014', category: 'Electronics', price: 5.50, stock: 95, icon: '🔌', tint: '#eef2ff' },
-    { id: 'demo-watch', name: 'Watch', sku: 'ACC-1015', barcode: '1015', category: 'Accessories', price: 32.00, stock: 19, icon: '⌚', tint: '#fef9c3' },
-  ]);
+  readonly catalog = signal<CatalogItem[]>([]);
 
   readonly cart = signal<PosCartLine[]>([]);
 
@@ -1233,48 +1393,42 @@ export class AppComponent implements OnInit, OnDestroy {
 
     this.loadShifts();
 
-    this.api.getProducts(this.businessId).subscribe({
-      next: (liveProducts: ProductDto[]) => {
-        if (!liveProducts.length) return;
-        this.http
-          .get<{ productId: string; quantityOnHand: number }[]>(
-            `${API_GATEWAY_BASE_URL}/inventory/balances?warehouseId=${encodeURIComponent(this.warehouseId)}`
-          )
-          .subscribe({
-            next: (balances) => {
-              const stockMap = new Map(balances.map((b) => [b.productId, Number(b.quantityOnHand)]));
-              const mapped: CatalogItem[] = liveProducts.map((p) => ({
-                id: p.id,
-                name: p.name,
-                sku: p.sku,
-                barcode: p.barcode,
-                category: 'Beverages',
-                price: p.basePrice,
-                stock: stockMap.get(p.id) ?? 0,
-                icon: '☕',
-                tint: '#e8f7ee',
-                isLive: true,
-              }));
-              this.catalog.update((existing) => [...mapped, ...existing]);
-            },
-            error: () => {
-              const mapped: CatalogItem[] = liveProducts.map((p) => ({
-                id: p.id,
-                name: p.name,
-                sku: p.sku,
-                barcode: p.barcode,
-                category: 'Beverages',
-                price: p.basePrice,
-                stock: 0,
-                icon: '☕',
-                tint: '#e8f7ee',
-                isLive: true,
-              }));
-              this.catalog.update((existing) => [...mapped, ...existing]);
+    this.http
+      .get<{ id: string; name: string }[]>(`${API_GATEWAY_BASE_URL}/products/categories?businessId=${encodeURIComponent(this.businessId)}`)
+      .subscribe({
+        next: (cats) => {
+          const catMap = new Map(cats.map((c) => [c.id, c.name]));
+          this.api.getProducts(this.businessId).subscribe({
+            next: (liveProducts: ProductDto[]) => {
+              this.http
+                .get<{ productId: string; quantityOnHand: number }[]>(
+                  `${API_GATEWAY_BASE_URL}/inventory/balances?warehouseId=${encodeURIComponent(this.warehouseId)}`
+                )
+                .subscribe({
+                  next: (balances) => {
+                    const stockMap = new Map(balances.map((b) => [b.productId, Number(b.quantityOnHand)]));
+                    const mapped: CatalogItem[] = liveProducts.map((p) => {
+                      const visual = this.visualForProduct(p.name, p.sku);
+                      return {
+                        id: p.id,
+                        name: p.name,
+                        sku: p.sku,
+                        barcode: p.barcode,
+                        category: catMap.get(p.categoryId) ?? 'Groceries',
+                        price: p.basePrice,
+                        stock: stockMap.get(p.id) ?? 0,
+                        icon: visual.icon,
+                        tint: visual.tint,
+                        isLive: true,
+                      };
+                    });
+                    this.catalog.set(mapped);
+                  },
+                });
             },
           });
-      },
-    });
+        },
+      });
   }
 
   ngOnDestroy(): void {
@@ -1290,7 +1444,81 @@ export class AppComponent implements OnInit, OnDestroy {
       this.openShiftView();
       return;
     }
+    if (key === 'history') {
+      this.activeSide.set('history');
+      this.loadSalesHistory();
+      return;
+    }
     this.activeSide.set(key);
+  }
+
+  toggleInvoiceSort(col: 'id' | 'date' | 'items' | 'total'): void {
+    const cur = this.invoiceSortKey();
+    if (col === 'id') this.invoiceSortKey.set(cur === 'id-asc' ? 'id-desc' : 'id-asc');
+    else if (col === 'date') this.invoiceSortKey.set(cur === 'date-desc' ? 'date-asc' : 'date-desc');
+    else if (col === 'total') this.invoiceSortKey.set(cur === 'total-desc' ? 'total-asc' : 'total-desc');
+    else if (col === 'items') this.invoiceSortKey.set('items-desc');
+  }
+
+  invoiceSortArrow(col: 'id' | 'date' | 'items' | 'total'): string {
+    const cur = this.invoiceSortKey();
+    if (col === 'id') return cur === 'id-asc' ? '▲' : cur === 'id-desc' ? '▼' : '↕';
+    if (col === 'date') return cur === 'date-asc' ? '▲' : cur === 'date-desc' ? '▼' : '↕';
+    if (col === 'total') return cur === 'total-asc' ? '▲' : cur === 'total-desc' ? '▼' : '↕';
+    if (col === 'items') return cur === 'items-desc' ? '▼' : '↕';
+    return '';
+  }
+
+  loadSalesHistory(): void {
+    this.http
+      .get<SalesHistoryRow[]>(`${API_GATEWAY_BASE_URL}/sales?businessId=${encodeURIComponent(this.businessId)}`)
+      .subscribe({
+        next: (rows) => this.salesHistory.set(rows),
+        error: () => this.showMessage('Unable to load sales history from API.', true),
+      });
+  }
+
+  paymentMethodLabel(payments: { method: number; amount: number }[]): string {
+    if (!payments?.length) return '—';
+    const names = payments.map((p) => (p.method === 1 ? 'Cash' : p.method === 2 ? 'Card' : p.method === 3 ? 'Bank' : 'QR'));
+    return [...new Set(names)].join(' + ');
+  }
+
+  reprintInvoice(s: SalesHistoryRow): void {
+    const lines: PosCartLine[] = s.items.map((it) => {
+      const cat = this.catalog().find((p) => p.id === it.productId);
+      return {
+        item: cat ?? {
+          id: it.productId, name: `Product ${it.productId.slice(0, 6)}`, sku: '—', barcode: '—',
+          category: 'General', price: it.unitPrice, stock: 0, icon: '📦', tint: '#f3f4f6', isLive: true,
+        },
+        quantity: it.quantity,
+        itemDiscount: it.discountAmount,
+      };
+    });
+
+    this.confirmError.set('');
+    this.receipt.set({
+      receiptNumber: s.receiptNumber,
+      date: new Date(s.completedAt).toLocaleString(),
+      cashier: this.cashierName,
+      register: `${this.registerCode} (${this.drawerCode})`,
+      customer: 'Customer',
+      paymentSummary: this.paymentMethodLabel(s.payments),
+      lines,
+      subtotal: s.subtotal,
+      discount: s.discountTotal,
+      tax: s.taxTotal,
+      grandTotal: s.totalAmount,
+      change: 0,
+    });
+  }
+
+  startReturnForInvoice(s: SalesHistoryRow): void {
+    this.returnSaleId = s.id;
+    this.returnAmount = s.totalAmount;
+    this.returnReason = `Return for ${s.receiptNumber}`;
+    this.showReturnModal.set(true);
   }
 
   openShiftView(): void {
@@ -1551,6 +1779,12 @@ export class AppComponent implements OnInit, OnDestroy {
     return Math.max(0, line.item.price * line.quantity - line.itemDiscount);
   }
 
+  isLineOutOfStock(line: PosCartLine): boolean {
+    const prod = this.catalog().find((p) => p.id === line.item.id);
+    // Out of stock when remaining catalog stock hits 0 or was synced below required quantity
+    return !prod || prod.stock <= 0 || line.item.stock < 0;
+  }
+
   holdSale(): void {
     const lines = this.cart();
     if (!lines.length) return;
@@ -1562,19 +1796,28 @@ export class AppComponent implements OnInit, OnDestroy {
       manualDiscount: this.manualDiscount,
     };
     this.heldSales.update((list) => [held, ...list]);
-    this.clearCart();
-    this.showMessage(`Saved as ${held.id}. Open "Held Sales" to resume.`, false);
+    // Keep stock reserved/cut while the order is on hold!
+    this.clearCart(false);
+    this.showMessage(`Saved as ${held.id} (stock remains reserved). Open "Held Sales" to resume.`, false);
   }
 
   resumeHeldSale(h: HeldSale): void {
     this.cart.set(h.lines);
     this.selectedCustomer = h.customer;
     this.manualDiscount = h.manualDiscount;
-    this.deleteHeldSale(h.id);
+    // Remove from held list WITHOUT restoring stock (it is moving back into the active cart)
+    this.heldSales.update((list) => list.filter((x) => x.id !== h.id));
     this.activeSide.set('pos');
   }
 
   deleteHeldSale(id: string): void {
+    const removed = this.heldSales().find((h) => h.id === id);
+    if (removed) {
+      // Restore reserved stock when a held order is discarded
+      for (const line of removed.lines) {
+        this.adjustCatalogStock(line.item.id, line.quantity);
+      }
+    }
     this.heldSales.update((list) => list.filter((h) => h.id !== id));
   }
 
@@ -1601,6 +1844,8 @@ export class AppComponent implements OnInit, OnDestroy {
       this.openShiftView();
       return;
     }
+
+    this.confirmError.set('');
 
     const paymentSummary =
       this.paymentMode() === 'split'
@@ -1647,13 +1892,56 @@ export class AppComponent implements OnInit, OnDestroy {
 
     const allLive = r.lines.every((l) => l.item.isLive);
     if (!allLive) {
+      // Check demo item stock isn't negative / out of stock before confirming
+      const invalid = r.lines.find((l) => l.item.stock < 0 || l.quantity <= 0);
+      if (invalid) {
+        this.confirmError.set(`Out of stock: "${invalid.item.name}" is no longer available.`);
+        return;
+      }
       this.activeShiftLocalSales.update((v) => +(v + r.grandTotal).toFixed(2));
       this.activeShiftLocalTxCount.update((c) => c + 1);
       finish(`Sale ${r.receiptNumber} confirmed${mode === 'print' ? ' & printed' : ' (no print)'}.`);
       return;
     }
 
+    // Re-check real PostgreSQL stock BEFORE confirming payment
+    this.confirmError.set('');
     this.submitting.set(true);
+    this.http
+      .get<{ productId: string; quantityOnHand: number }[]>(
+        `${API_GATEWAY_BASE_URL}/inventory/balances?warehouseId=${encodeURIComponent(this.warehouseId)}`
+      )
+      .subscribe({
+        next: (balances) => {
+          const stockMap = new Map(balances.map((b) => [b.productId, Number(b.quantityOnHand)]));
+          const shortages: string[] = [];
+
+          for (const line of r.lines) {
+            const avail = stockMap.get(line.item.id) ?? 0;
+            if (avail < line.quantity) {
+              shortages.push(`${line.item.name} (need ${line.quantity}, available ${avail})`);
+            }
+          }
+
+          if (shortages.length > 0) {
+            this.submitting.set(false);
+            this.confirmError.set(`Cannot confirm — out of stock / insufficient: ${shortages.join(', ')}.`);
+            // Sync catalog stock to actual DB values
+            this.catalog.update((items) =>
+              items.map((p) => (stockMap.has(p.id) ? { ...p, stock: stockMap.get(p.id)! } : p))
+            );
+            return;
+          }
+
+          submitLiveSale();
+        },
+        error: () => {
+          // If server is unreachable, still allow offline queueing flow below
+          submitLiveSale();
+        },
+      });
+
+    const submitLiveSale = () => {
     const idempotencyKey = `pos-${crypto.randomUUID()}`;
     const payments =
       this.paymentMode() === 'split'
@@ -1710,12 +1998,14 @@ export class AppComponent implements OnInit, OnDestroy {
           return;
         }
         this.submitting.set(false);
-        this.showMessage(err?.error?.error ?? 'Sale failed. Check Store.Api and open shift ID.', true);
+        this.confirmError.set(err?.error?.error ?? 'Sale failed. Check Store.Api and open shift ID.');
       },
     });
+    };
   }
 
   cancelReceiptModal(): void {
+    this.confirmError.set('');
     this.receipt.set(null);
     this.focusBarcodeScanner();
   }
@@ -1834,6 +2124,28 @@ export class AppComponent implements OnInit, OnDestroy {
         },
       });
     }
+  }
+
+  private visualForProduct(name: string, sku: string): { icon: string; tint: string } {
+    const n = name.toLowerCase();
+    if (n.includes('coffee')) return { icon: '☕', tint: '#e8f7ee' };
+    if (n.includes('belt')) return { icon: '🥋', tint: '#f3f4f6' };
+    if (n.includes('jeans')) return { icon: '👖', tint: '#eff6ff' };
+    if (n.includes('cola')) return { icon: '🥤', tint: '#fef2f2' };
+    if (n.includes('dress')) return { icon: '👗', tint: '#fdf2f8' };
+    if (n.includes('low stock')) return { icon: '⚠️', tint: '#ecfdf5' };
+    if (n.includes('t-shirt')) return { icon: '👕', tint: '#f3f4f6' };
+    if (n.includes('milk')) return { icon: '🥛', tint: '#f0f9ff' };
+    if (n.includes('water')) return { icon: '💧', tint: '#ecfeff' };
+    if (n.includes('juice')) return { icon: '🧃', tint: '#fff7ed' };
+    if (n.includes('power')) return { icon: '🔋', tint: '#f5f3ff' };
+    if (n.includes('rice')) return { icon: '🌾', tint: '#fefce8' };
+    if (n.includes('sugar')) return { icon: '🧂', tint: '#f9fafb' };
+    if (n.includes('sunglass')) return { icon: '🕶', tint: '#f3f4f6' };
+    if (n.includes('usb')) return { icon: '🔌', tint: '#eef2ff' };
+    if (n.includes('watch')) return { icon: '⌚', tint: '#fef9c3' };
+    if (sku.startsWith('BEV')) return { icon: '🥤', tint: '#fef2f2' };
+    return { icon: '📦', tint: '#f3f4f6' };
   }
 
   private formatUsd(value: number): string {

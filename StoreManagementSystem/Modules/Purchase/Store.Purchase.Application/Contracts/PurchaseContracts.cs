@@ -11,6 +11,15 @@ public sealed record CreateSupplierRequest(
     string? Email = null,
     string? Address = null);
 
+public sealed record UpdateSupplierRequest(
+    string Code,
+    string Name,
+    string? ContactName = null,
+    string? Phone = null,
+    string? Email = null,
+    string? Address = null,
+    bool IsActive = true);
+
 public sealed record SupplierDto(
     Guid Id,
     Guid BusinessId,

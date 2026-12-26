@@ -112,12 +112,19 @@ public static class ProductModule
             if (!categoryExists)
                 return Results.NotFound(new { error = "Category not found for this business." });
 
+            var normalizedSku = req.Sku.Trim().ToUpperInvariant();
+            var normalizedBarcode = req.Barcode.Trim();
+            var duplicate = await db.Products.AnyAsync(
+                p => p.BusinessId == req.BusinessId && (p.Sku == normalizedSku || p.Barcode == normalizedBarcode), ct);
+            if (duplicate)
+                return Results.Conflict(new { error = $"A product with SKU '{normalizedSku}' or barcode '{normalizedBarcode}' already exists." });
+
             var product = new ProductItem
             {
                 BusinessId = req.BusinessId,
                 CategoryId = req.CategoryId,
-                Sku = req.Sku.Trim().ToUpperInvariant(),
-                Barcode = req.Barcode.Trim(),
+                Sku = normalizedSku,
+                Barcode = normalizedBarcode,
                 Name = req.Name.Trim(),
                 Description = req.Description?.Trim(),
                 UnitCode = req.UnitCode.Trim().ToUpperInvariant(),
@@ -165,6 +172,69 @@ public static class ProductModule
                 product.CreatedAt);
 
             return Results.Created($"/api/v1/products/{product.Id}", dto);
+        });
+
+        group.MapPut("/{id:guid}", async (Guid id, UpdateProductRequest req, ProductDbContext db, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(req.Sku) || string.IsNullOrWhiteSpace(req.Barcode) || string.IsNullOrWhiteSpace(req.Name))
+                return Results.BadRequest(new { error = "Sku, Barcode, and Name are required." });
+
+            var product = await db.Products.FirstOrDefaultAsync(p => p.Id == id, ct);
+            if (product is null)
+                return Results.NotFound(new { error = "Product not found." });
+
+            var categoryExists = await db.Categories.AnyAsync(c => c.Id == req.CategoryId && c.BusinessId == product.BusinessId, ct);
+            if (!categoryExists)
+                return Results.NotFound(new { error = "Category not found for this business." });
+
+            var normalizedSku = req.Sku.Trim().ToUpperInvariant();
+            var normalizedBarcode = req.Barcode.Trim();
+            var duplicate = await db.Products.AnyAsync(
+                p => p.BusinessId == product.BusinessId && p.Id != id && (p.Sku == normalizedSku || p.Barcode == normalizedBarcode), ct);
+            if (duplicate)
+                return Results.Conflict(new { error = $"Another product already uses SKU '{normalizedSku}' or barcode '{normalizedBarcode}'." });
+
+            product.CategoryId = req.CategoryId;
+            product.Sku = normalizedSku;
+            product.Barcode = normalizedBarcode;
+            product.Name = req.Name.Trim();
+            product.Description = req.Description?.Trim();
+            product.UnitCode = string.IsNullOrWhiteSpace(req.UnitCode) ? "PCS" : req.UnitCode.Trim().ToUpperInvariant();
+            product.CostPrice = req.CostPrice;
+            product.BasePrice = req.BasePrice;
+            product.TaxRatePercent = req.TaxRatePercent;
+            product.TrackInventory = req.TrackInventory;
+            product.PrimaryMediaKey = req.PrimaryMediaKey?.Trim();
+            product.IsActive = req.IsActive;
+
+            await db.SaveChangesAsync(ct);
+
+            var dto = new ProductDto(
+                product.Id, product.BusinessId, product.CategoryId, product.Sku, product.Barcode,
+                product.Name, product.Description, product.UnitCode, product.CostPrice, product.BasePrice,
+                product.TaxRatePercent, product.TrackInventory, product.PrimaryMediaKey, product.IsActive,
+                product.CreatedAt);
+
+            return Results.Ok(dto);
+        });
+
+        group.MapDelete("/{id:guid}", async (Guid id, ProductDbContext db, CancellationToken ct) =>
+        {
+            var product = await db.Products.FirstOrDefaultAsync(p => p.Id == id, ct);
+            if (product is null)
+                return Results.NotFound(new { error = "Product not found." });
+
+            db.Products.Remove(product);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                return Results.Conflict(new { error = "Cannot delete this product because it is referenced by existing records." });
+            }
+
+            return Results.Ok(new { deleted = true, id });
         });
 
         return endpoints;

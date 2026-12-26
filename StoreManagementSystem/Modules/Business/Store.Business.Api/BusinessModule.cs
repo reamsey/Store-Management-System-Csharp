@@ -140,6 +140,40 @@ public static class BusinessModule
             return Results.Created($"/api/v1/business/stores/{store.Id}", dto);
         });
 
+        group.MapPut("/stores/{id:guid}", async (Guid id, UpdateStoreRequest req, BusinessDbContext db, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(req.Code) || string.IsNullOrWhiteSpace(req.Name))
+                return Results.BadRequest(new { error = "Code and Name are required." });
+
+            var store = await db.Stores.FirstOrDefaultAsync(s => s.Id == id, ct);
+            if (store is null) return Results.NotFound(new { error = "Store not found." });
+
+            store.Code = req.Code.Trim().ToUpperInvariant();
+            store.Name = req.Name.Trim();
+            store.Description = req.Description?.Trim();
+            store.IsActive = req.IsActive;
+            store.UpdatedAt = DateTimeOffset.UtcNow;
+
+            await db.SaveChangesAsync(ct);
+
+            return Results.Ok(new StoreDto(store.Id, store.BusinessId, store.Code, store.Name, store.Description, store.IsActive, store.CreatedAt));
+        });
+
+        group.MapDelete("/stores/{id:guid}", async (Guid id, BusinessDbContext db, CancellationToken ct) =>
+        {
+            var store = await db.Stores.FirstOrDefaultAsync(s => s.Id == id, ct);
+            if (store is null) return Results.NotFound(new { error = "Store not found." });
+
+            var hasBranches = await db.Branches.AnyAsync(b => b.StoreId == id, ct);
+            if (hasBranches)
+                return Results.BadRequest(new { error = "Cannot delete store that still has branches. Delete its branches first." });
+
+            db.Stores.Remove(store);
+            await db.SaveChangesAsync(ct);
+
+            return Results.NoContent();
+        });
+
         // Branches
         group.MapGet("/branches", async (Guid? businessId, Guid? storeId, BusinessDbContext db, CancellationToken ct) =>
         {
@@ -182,6 +216,40 @@ public static class BusinessModule
 
             var dto = new BranchDto(branch.Id, branch.BusinessId, branch.StoreId, branch.Code, branch.Name, branch.Address, branch.Phone, branch.SyncNodeId, branch.IsHeadquarters, branch.IsActive, branch.CreatedAt);
             return Results.Created($"/api/v1/business/branches/{branch.Id}", dto);
+        });
+
+        group.MapPut("/branches/{id:guid}", async (Guid id, UpdateBranchRequest req, BusinessDbContext db, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(req.Code) || string.IsNullOrWhiteSpace(req.Name))
+                return Results.BadRequest(new { error = "Code and Name are required." });
+
+            var branch = await db.Branches.FirstOrDefaultAsync(b => b.Id == id, ct);
+            if (branch is null) return Results.NotFound(new { error = "Branch not found." });
+
+            branch.Code = req.Code.Trim().ToUpperInvariant();
+            branch.Name = req.Name.Trim();
+            branch.Address = req.Address?.Trim();
+            branch.Phone = req.Phone?.Trim();
+            if (!string.IsNullOrWhiteSpace(req.SyncNodeId))
+                branch.SyncNodeId = req.SyncNodeId.Trim();
+            branch.IsHeadquarters = req.IsHeadquarters;
+            branch.IsActive = req.IsActive;
+            branch.UpdatedAt = DateTimeOffset.UtcNow;
+
+            await db.SaveChangesAsync(ct);
+
+            return Results.Ok(new BranchDto(branch.Id, branch.BusinessId, branch.StoreId, branch.Code, branch.Name, branch.Address, branch.Phone, branch.SyncNodeId, branch.IsHeadquarters, branch.IsActive, branch.CreatedAt));
+        });
+
+        group.MapDelete("/branches/{id:guid}", async (Guid id, BusinessDbContext db, CancellationToken ct) =>
+        {
+            var branch = await db.Branches.FirstOrDefaultAsync(b => b.Id == id, ct);
+            if (branch is null) return Results.NotFound(new { error = "Branch not found." });
+
+            db.Branches.Remove(branch);
+            await db.SaveChangesAsync(ct);
+
+            return Results.NoContent();
         });
 
         return endpoints;

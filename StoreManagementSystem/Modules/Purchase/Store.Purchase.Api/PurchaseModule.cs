@@ -58,10 +58,15 @@ public static class PurchaseModule
             if (string.IsNullOrWhiteSpace(req.Code) || string.IsNullOrWhiteSpace(req.Name))
                 return Results.BadRequest(new { error = "Code and Name are required." });
 
+            var normalizedCode = req.Code.Trim().ToUpperInvariant();
+            var duplicate = await db.Suppliers.AnyAsync(s => s.BusinessId == req.BusinessId && s.Code == normalizedCode, ct);
+            if (duplicate)
+                return Results.Conflict(new { error = $"Supplier code '{normalizedCode}' already exists." });
+
             var supplier = new Supplier
             {
                 BusinessId = req.BusinessId,
-                Code = req.Code.Trim().ToUpperInvariant(),
+                Code = normalizedCode,
                 Name = req.Name.Trim(),
                 ContactName = req.ContactName?.Trim(),
                 Phone = req.Phone?.Trim(),
@@ -74,6 +79,49 @@ public static class PurchaseModule
 
             var dto = new SupplierDto(supplier.Id, supplier.BusinessId, supplier.Code, supplier.Name, supplier.ContactName, supplier.Phone, supplier.Email, supplier.Address, supplier.IsActive);
             return Results.Created($"/api/v1/purchases/suppliers/{supplier.Id}", dto);
+        });
+
+        group.MapPut("/suppliers/{id:guid}", async (Guid id, UpdateSupplierRequest req, PurchaseDbContext db, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(req.Code) || string.IsNullOrWhiteSpace(req.Name))
+                return Results.BadRequest(new { error = "Code and Name are required." });
+
+            var supplier = await db.Suppliers.FirstOrDefaultAsync(s => s.Id == id, ct);
+            if (supplier is null)
+                return Results.NotFound(new { error = "Supplier not found." });
+
+            var normalizedCode = req.Code.Trim().ToUpperInvariant();
+            var duplicate = await db.Suppliers.AnyAsync(s => s.BusinessId == supplier.BusinessId && s.Id != id && s.Code == normalizedCode, ct);
+            if (duplicate)
+                return Results.Conflict(new { error = $"Another supplier already uses code '{normalizedCode}'." });
+
+            supplier.Code = normalizedCode;
+            supplier.Name = req.Name.Trim();
+            supplier.ContactName = req.ContactName?.Trim();
+            supplier.Phone = req.Phone?.Trim();
+            supplier.Email = req.Email?.Trim();
+            supplier.Address = req.Address?.Trim();
+            supplier.IsActive = req.IsActive;
+
+            await db.SaveChangesAsync(ct);
+
+            var dto = new SupplierDto(supplier.Id, supplier.BusinessId, supplier.Code, supplier.Name, supplier.ContactName, supplier.Phone, supplier.Email, supplier.Address, supplier.IsActive);
+            return Results.Ok(dto);
+        });
+
+        group.MapDelete("/suppliers/{id:guid}", async (Guid id, PurchaseDbContext db, CancellationToken ct) =>
+        {
+            var supplier = await db.Suppliers.FirstOrDefaultAsync(s => s.Id == id, ct);
+            if (supplier is null)
+                return Results.NotFound(new { error = "Supplier not found." });
+
+            var hasOrders = await db.PurchaseOrders.AnyAsync(o => o.SupplierId == id, ct);
+            if (hasOrders)
+                return Results.Conflict(new { error = $"Cannot delete supplier '{supplier.Name}' because it has purchase order history. Deactivate it instead." });
+
+            db.Suppliers.Remove(supplier);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { deleted = true, id });
         });
 
         // Purchase Orders list

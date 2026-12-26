@@ -31,6 +31,12 @@ public sealed record CreateStoreRequest(
     string Name,
     string? Description = null);
 
+public sealed record UpdateStoreRequest(
+    string Code,
+    string Name,
+    string? Description = null,
+    bool IsActive = true);
+
 public sealed record StoreDto(
     Guid Id,
     Guid BusinessId,
@@ -49,6 +55,15 @@ public sealed record CreateBranchRequest(
     string? Phone = null,
     string? SyncNodeId = null,
     bool IsHeadquarters = false);
+
+public sealed record UpdateBranchRequest(
+    string Code,
+    string Name,
+    string? Address = null,
+    string? Phone = null,
+    string? SyncNodeId = null,
+    bool IsHeadquarters = false,
+    bool IsActive = true);
 
 public sealed record BranchDto(
     Guid Id,

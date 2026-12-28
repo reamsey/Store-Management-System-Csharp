@@ -2497,62 +2497,770 @@ const DEMO_BUSINESS_ID = '01a29780-7a0b-76c6-b709-60a7e3e6b127';
                             <option value="90 Days">90 Days</option>
                           </select>
                         </label>
+                        @if (lastBackupChecksum()) {
+                          <div style="font-size: 11px; color: #475569; background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; word-break: break-all;">
+                            <strong>SHA-256:</strong> <code>{{ lastBackupChecksum() }}</code>
+                          </div>
+                        }
+                        <div style="font-size: 11px; color: #64748b;">
+                          For full SQL dump to USB/external HDD: <code>.\backup-to-external.ps1 -TargetDrive "E:\Backups"</code>
+                        </div>
                       </div>
                       <button type="button" class="btn-blue" style="height: 82px; display: grid; place-items: center; text-align: center; font-size: 12.5px;" (click)="triggerBackupNow()">
-                        <div><div style="font-size: 24px;">🗄</div>Backup Now</div>
+                        <div><div style="font-size: 24px;">💾</div>Backup to Device</div>
                       </button>
                     </div>
                   </div>
                 </section>
               } @else if (settingsTab() === 'company') {
-                <section class="table-card" style="padding: 18px; margin-bottom: 16px;">
-                  <strong style="font-size: 14px; display: block; margin-bottom: 12px;">🏢 Company Preferences</strong>
-                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; font-size: 13px;">
-                    <label>Company Legal Name<input type="text" [(ngModel)]="sysName" /></label>
-                    <label>Default Currency<select [(ngModel)]="sysCurrency"><option value="USD">USD ($)</option><option value="KHR">KHR (៛)</option></select></label>
-                    <label>Exchange Rate (USD → KHR)<input type="number" [(ngModel)]="sysExchangeRate" /></label>
-                    <label>Tax / VAT Rate (%)<input type="number" [(ngModel)]="sysTaxRate" /></label>
+                <!-- 2-Column Company Information + Contact Address -->
+                <section style="display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 16px; margin-bottom: 16px; align-items: start;">
+                  <!-- Company Information + Logo Upload -->
+                  <div class="table-card" style="padding: 16px 18px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                      <strong style="font-size: 14px;">🏢 Company Information</strong>
+                      @if (csCompanyId()) {
+                        <span class="status-pill active" style="font-size: 10.5px;">Editing: {{ csCode }}</span>
+                      }
+                    </div>
+                    <div style="display: grid; grid-template-columns: minmax(0, 1fr) 175px; gap: 16px; align-items: start;">
+                      <div style="display: grid; gap: 8px; font-size: 12.5px;">
+                        <label style="display: grid; grid-template-columns: 122px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Company Name *</span>
+                          <input type="text" [(ngModel)]="csName" placeholder="ABC Retail Co., Ltd." />
+                        </label>
+                        <label style="display: grid; grid-template-columns: 122px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Company Code *</span>
+                          <input type="text" [(ngModel)]="csCode" placeholder="ABC001" />
+                        </label>
+                        <label style="display: grid; grid-template-columns: 122px 1fr; align-items: start; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600; padding-top: 6px;">Description</span>
+                          <textarea rows="2" [(ngModel)]="csDescription" placeholder="Leading retailer of quality products..." style="width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font-family: inherit; font-size: 12.5px;"></textarea>
+                        </label>
+                        <label style="display: grid; grid-template-columns: 122px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Default Currency *</span>
+                          <select [(ngModel)]="csCurrency">
+                            <option value="USD">$ USD</option>
+                            <option value="KHR">៛ KHR (Riel)</option>
+                            <option value="THB">฿ THB (Baht)</option>
+                          </select>
+                        </label>
+                        <label style="display: grid; grid-template-columns: 122px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Tax ID / VAT No.</span>
+                          <input type="text" [(ngModel)]="csTaxId" placeholder="TAX-00123456" />
+                        </label>
+                        <label style="display: grid; grid-template-columns: 122px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Phone *</span>
+                          <input type="text" [(ngModel)]="csPhone" placeholder="+855 12 345 678" />
+                        </label>
+                        <label style="display: grid; grid-template-columns: 122px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Email *</span>
+                          <input type="email" [(ngModel)]="csEmail" placeholder="info@abcretail.com" />
+                        </label>
+                        <label style="display: grid; grid-template-columns: 122px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Website</span>
+                          <input type="text" [(ngModel)]="csWebsite" placeholder="https://www.abcretail.com" />
+                        </label>
+                      </div>
+
+                      <!-- Company Logo Upload / Preview / Remove -->
+                      <div style="text-align: center;">
+                        <strong style="font-size: 12.5px; display: block; margin-bottom: 8px;">Company Logo</strong>
+                        <div style="width: 100%; height: 140px; border: 1.5px dashed #cbd5e1; border-radius: 12px; background: #f8fafc; display: grid; place-items: center; overflow: hidden; margin-bottom: 10px;">
+                          @if (csLogoUrl()) {
+                            <img [src]="csLogoUrl()" alt="Company Logo" style="max-width: 100%; max-height: 100%; object-fit: contain;" />
+                          } @else {
+                            <div style="color: var(--muted); font-size: 11.5px; padding: 8px;">
+                              <div style="font-size: 32px; margin-bottom: 4px;">🏢</div>
+                              PNG, JPG, WebP
+                            </div>
+                          }
+                        </div>
+                        <input #logoInput type="file" accept="image/png,image/jpeg,image/webp" (change)="onCompanyLogoSelected($event)" style="display: none;" />
+                        <button type="button" class="btn-blue" style="width: 100%; margin-bottom: 6px; padding: 7px 10px; font-size: 12px;" (click)="logoInput.click()">
+                          ☁ {{ csLogoUrl() ? 'Replace Logo' : 'Upload Logo' }}
+                        </button>
+                        @if (csLogoUrl()) {
+                          <button type="button" class="btn-outline" style="width: 100%; padding: 6px 10px; font-size: 12px; color: #dc2626; border-color: #fecaca;" (click)="removeCompanyLogo()">
+                            🗑 Remove
+                          </button>
+                        }
+                        <div style="font-size: 10px; color: var(--muted); margin-top: 6px; line-height: 1.35;">
+                          Prod: stored in MinIO/S3; key saved in PostgreSQL.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Contact Address -->
+                  <div class="table-card" style="padding: 16px 18px;">
+                    <strong style="font-size: 14px; display: block; margin-bottom: 12px;">📍 Contact Address</strong>
+                    <div style="display: grid; gap: 8px; font-size: 12.5px; margin-bottom: 12px;">
+                      <label style="display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px;">
+                        <span style="color: #475569; font-weight: 600;">Address Line 1 *</span>
+                        <input type="text" [(ngModel)]="csAddress1" placeholder="No. 123, Monivong Blvd." />
+                      </label>
+                      <label style="display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px;">
+                        <span style="color: #475569; font-weight: 600;">Address Line 2</span>
+                        <input type="text" [(ngModel)]="csAddress2" placeholder="Sangkat Phsar Thmey" />
+                      </label>
+                      <label style="display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px;">
+                        <span style="color: #475569; font-weight: 600;">City *</span>
+                        <input type="text" [(ngModel)]="csCity" placeholder="Phnom Penh" />
+                      </label>
+                      <label style="display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px;">
+                        <span style="color: #475569; font-weight: 600;">State / Province *</span>
+                        <input type="text" [(ngModel)]="csState" placeholder="Phnom Penh" />
+                      </label>
+                      <label style="display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px;">
+                        <span style="color: #475569; font-weight: 600;">Postal Code *</span>
+                        <input type="text" [(ngModel)]="csPostal" placeholder="12000" />
+                      </label>
+                      <label style="display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px;">
+                        <span style="color: #475569; font-weight: 600;">Country *</span>
+                        <select [(ngModel)]="csCountry">
+                          <option value="Cambodia">🇰🇭 Cambodia</option>
+                          <option value="Thailand">🇹🇭 Thailand</option>
+                          <option value="Vietnam">🇻🇳 Vietnam</option>
+                          <option value="Singapore">🇸🇬 Singapore</option>
+                          <option value="United States">🇺🇸 United States</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div style="border-radius: 10px; background: linear-gradient(135deg, #e0f2fe 0%, #dcfce7 100%); border: 1px solid #bae6fd; padding: 14px; text-align: center;">
+                      <div style="font-size: 26px;">📍</div>
+                      <strong style="font-size: 13px; color: #0f172a; display: block;">{{ csName || 'Your Company' }}</strong>
+                      <span style="font-size: 11.5px; color: #475569;">{{ csCity || 'Phnom Penh' }}, {{ csCountry }}</span>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- Company List Table (Live PostgreSQL) -->
+                <section class="table-card" style="margin-bottom: 16px;">
+                  <div style="padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+                    <strong style="font-size: 14px;">🗂 Company List ({{ companies().length }})</strong>
+                    <button type="button" class="btn-blue" (click)="openAddCompany()">+ Add Company</button>
+                  </div>
+                  <div style="overflow-x: auto;">
+                    <table class="data-table">
+                      <thead>
+                        <tr><th>#</th><th>Company Name</th><th>Company Code</th><th>Currency</th><th>Status</th><th>Created At</th><th class="num">Actions</th></tr>
+                      </thead>
+                      <tbody>
+                        @for (c of companies(); track c.id; let i = $index) {
+                          <tr [style.background]="csCompanyId() === c.id ? '#eff6ff' : null" (click)="selectCompanyForSettings(c)" style="cursor: pointer;">
+                            <td>{{ i + 1 }}</td>
+                            <td><strong>{{ c.name }}</strong></td>
+                            <td><code>{{ c.code }}</code></td>
+                            <td>{{ c.currencyCode || 'USD' }}</td>
+                            <td><span class="status-pill" [class.active]="c.isActive"><span class="dot"></span>{{ c.isActive ? 'Active' : 'Inactive' }}</span></td>
+                            <td>{{ c.createdAt ? (c.createdAt | date: 'medium') : '—' }}</td>
+                            <td class="num" (click)="$event.stopPropagation()">
+                              <div class="actions">
+                                <button type="button" class="act-btn blue" title="Edit in Modal" (click)="openEditCompany(c)">✎</button>
+                                <button type="button" class="act-btn blue" title="Load into Form" (click)="selectCompanyForSettings(c)">👁</button>
+                                <button type="button" class="act-btn red" title="Delete" (click)="openDeleteConfirm(c)">🗑</button>
+                              </div>
+                            </td>
+                          </tr>
+                        } @empty {
+                          <tr><td colspan="7" style="text-align: center; color: var(--muted); padding: 18px;">No companies found in PostgreSQL. Click + Add Company to create one.</td></tr>
+                        }
+                      </tbody>
+                    </table>
                   </div>
                 </section>
               } @else if (settingsTab() === 'sales') {
-                <section class="table-card" style="padding: 18px; margin-bottom: 16px;">
-                  <strong style="font-size: 14px; display: block; margin-bottom: 12px;">🛒 Sales &amp; POS Settings</strong>
-                  <div style="display: grid; gap: 10px; font-size: 13px; max-width: 480px;">
-                    <label style="display: flex; justify-content: space-between; align-items: center;"><span>Require Open Shift Before Sale</span><input type="checkbox" [(ngModel)]="salesRequireShift" /></label>
-                    <label style="display: flex; justify-content: space-between; align-items: center;"><span>Auto-Print 80mm Thermal Receipt</span><input type="checkbox" [(ngModel)]="salesAutoPrint" /></label>
-                    <label style="display: flex; justify-content: space-between; align-items: center;"><span>Allow Cashier Discount Override</span><input type="checkbox" [(ngModel)]="salesAllowDiscount" /></label>
+                <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; margin-bottom: 16px; align-items: start;">
+                  <!-- Left Column -->
+                  <div style="display: grid; gap: 16px;">
+                    <div class="table-card" style="padding: 16px 18px;">
+                      <strong style="font-size: 14px; display: block; margin-bottom: 12px;">🛒 Sales Configuration</strong>
+                      <div style="display: grid; gap: 9px; font-size: 12.5px;">
+                        <label style="display: grid; grid-template-columns: 165px 1fr auto; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Sales Document Prefix *</span>
+                          <input type="text" [(ngModel)]="salesDocPrefix" placeholder="SL-" />
+                          <span style="font-size: 11px; color: var(--muted);">e.g. {{ salesDocPrefix }}000001</span>
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr auto; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Invoice Prefix *</span>
+                          <input type="text" [(ngModel)]="salesInvPrefix" placeholder="INV-" />
+                          <span style="font-size: 11px; color: var(--muted);">e.g. {{ salesInvPrefix }}000001</span>
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr auto; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Quotation Prefix *</span>
+                          <input type="text" [(ngModel)]="salesQtPrefix" placeholder="QT-" />
+                          <span style="font-size: 11px; color: var(--muted);">e.g. {{ salesQtPrefix }}000001</span>
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Default Sales Price List *</span>
+                          <select [(ngModel)]="salesPriceList">
+                            <option value="Retail Price">Retail Price</option>
+                            <option value="Wholesale Price">Wholesale Price</option>
+                            <option value="VIP Member Price">VIP Member Price</option>
+                          </select>
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Tax Calculation Type *</span>
+                          <select [(ngModel)]="salesTaxType">
+                            <option value="Inclusive">Inclusive Tax (VAT Included)</option>
+                            <option value="Exclusive">Exclusive Tax (Added at Checkout)</option>
+                          </select>
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Default Tax Rate (%) *</span>
+                          <input type="number" min="0" max="100" step="0.5" [(ngModel)]="sysTaxRate" />
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Rounding Method *</span>
+                          <select [(ngModel)]="salesRounding">
+                            <option value="2dec">Round to 2 Decimal Places</option>
+                            <option value="nearest005">Round to Nearest $0.05</option>
+                            <option value="nearest100khr">Round KHR to Nearest ៛100</option>
+                          </select>
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; padding-top: 4px; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Require Open Shift Before Sale</span>
+                          <input type="checkbox" [(ngModel)]="salesRequireShift" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Allow Negative Sales</span>
+                          <input type="checkbox" [(ngModel)]="salesAllowNegative" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Print Receipt Automatically</span>
+                          <input type="checkbox" [(ngModel)]="salesAutoPrint" style="width: 18px; height: 18px;" />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="table-card" style="padding: 16px 18px;">
+                      <strong style="font-size: 14px; display: block; margin-bottom: 12px;">🖨 Receipt and Invoice Settings</strong>
+                      <div style="display: grid; gap: 9px; font-size: 12.5px;">
+                        <label style="display: grid; grid-template-columns: 140px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Receipt Template</span>
+                          <select [(ngModel)]="salesReceiptTemplate">
+                            <option value="Standard Receipt (80mm)">Standard Receipt (80mm)</option>
+                            <option value="Compact Thermal (58mm)">Compact Thermal (58mm)</option>
+                            <option value="Detailed Tax Receipt">Detailed Tax Receipt</option>
+                          </select>
+                        </label>
+                        <label style="display: grid; grid-template-columns: 140px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Invoice Template</span>
+                          <select [(ngModel)]="salesInvoiceTemplate">
+                            <option value="Standard Invoice (A4)">Standard Invoice (A4)</option>
+                            <option value="Commercial VAT Invoice">Commercial VAT Invoice</option>
+                          </select>
+                        </label>
+                        <label style="display: grid; grid-template-columns: 140px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Header Message</span>
+                          <input type="text" [(ngModel)]="salesReceiptHeader" />
+                        </label>
+                        <label style="display: grid; grid-template-columns: 140px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Footer Message</span>
+                          <input type="text" [(ngModel)]="salesReceiptFooter" />
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Right Column -->
+                  <div style="display: grid; gap: 16px;">
+                    <div class="table-card" style="padding: 16px 18px;">
+                      <strong style="font-size: 14px; display: block; margin-bottom: 12px;">💳 Payment Settings</strong>
+                      <div style="display: grid; gap: 10px; font-size: 12.5px;">
+                        <div>
+                          <span style="color: #475569; font-weight: 600; display: block; margin-bottom: 6px;">Payment Methods *</span>
+                          <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+                            <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" [(ngModel)]="payCash" /> Cash</label>
+                            <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" [(ngModel)]="payCard" /> Credit Card</label>
+                            <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" [(ngModel)]="payBank" /> Bank Transfer</label>
+                            <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" [(ngModel)]="payMobile" /> Mobile / QR</label>
+                            <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" [(ngModel)]="payCheque" /> Cheque</label>
+                          </div>
+                        </div>
+                        <label style="display: grid; grid-template-columns: 165px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Default Payment Method</span>
+                          <select [(ngModel)]="salesDefaultPayment">
+                            <option value="Cash">Cash</option>
+                            <option value="Credit Card">Credit Card</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Mobile Payment">Mobile / QR Payment</option>
+                          </select>
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Allow Partial Payment</span>
+                          <input type="checkbox" [(ngModel)]="salesAllowPartial" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Require Payment at Sale</span>
+                          <input type="checkbox" [(ngModel)]="salesRequirePayment" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr auto; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Due Date for Credit Sale</span>
+                          <input type="number" min="0" [(ngModel)]="salesCreditDueDays" />
+                          <span style="color: var(--muted);">days</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="table-card" style="padding: 16px 18px;">
+                      <strong style="font-size: 14px; display: block; margin-bottom: 12px;">⚙ Sales Options</strong>
+                      <div style="display: grid; gap: 9px; font-size: 12.5px;">
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Enable Loyalty Program</span>
+                          <input type="checkbox" [(ngModel)]="salesLoyaltyEnabled" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Allow Discount</span>
+                          <input type="checkbox" [(ngModel)]="salesAllowDiscount" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr auto; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Max Discount Amount</span>
+                          <input type="number" min="0" max="100" [(ngModel)]="salesMaxDiscountPct" />
+                          <span style="color: var(--muted);">%</span>
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Require Manager Approval (&gt; {{ salesApprovalThreshold }}%)</span>
+                          <input type="checkbox" [(ngModel)]="salesRequireManagerApproval" style="width: 18px; height: 18px;" />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="table-card" style="padding: 14px 16px;">
+                      <strong style="font-size: 13.5px; display: block; margin-bottom: 10px;">📊 Sales Summary</strong>
+                      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
+                        <div class="kpi-card blue" style="padding: 10px 12px;"><div class="kpi-emoji" style="font-size: 20px;">🛒</div><div><div class="kpi-val" style="font-size: 16px;">{{ srTotalSales() | currency:'USD':'symbol':'1.2-2' }}</div><div class="kpi-lbl">Total Sales</div></div></div>
+                        <div class="kpi-card green" style="padding: 10px 12px;"><div class="kpi-emoji" style="font-size: 20px;">🧾</div><div><div class="kpi-val" style="font-size: 16px;">{{ sales().length }}</div><div class="kpi-lbl">Total Invoices</div></div></div>
+                      </div>
+                    </div>
                   </div>
                 </section>
               } @else if (settingsTab() === 'inventory') {
-                <section class="table-card" style="padding: 18px; margin-bottom: 16px;">
-                  <strong style="font-size: 14px; display: block; margin-bottom: 12px;">📦 Inventory Settings</strong>
-                  <div style="display: grid; gap: 10px; font-size: 13px; max-width: 480px;">
-                    <label style="display: flex; justify-content: space-between; align-items: center;"><span>Block Sale When Out of Stock</span><input type="checkbox" [(ngModel)]="invBlockOos" /></label>
-                    <label style="display: flex; justify-content: space-between; align-items: center;"><span>Reserve Stock on Hold Cart (F4)</span><input type="checkbox" [(ngModel)]="invReserveHold" /></label>
-                    <label>Low Stock Alert Threshold<input type="number" min="1" [(ngModel)]="invLowStockThreshold" /></label>
+                <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; margin-bottom: 16px; align-items: start;">
+                  <!-- Left Column -->
+                  <div style="display: grid; gap: 16px;">
+                    <div class="table-card" style="padding: 16px 18px;">
+                      <strong style="font-size: 14px; display: block; margin-bottom: 12px;">📦 Inventory Configuration</strong>
+                      <div style="display: grid; gap: 9px; font-size: 12.5px;">
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Track Inventory</span>
+                          <input type="checkbox" [(ngModel)]="invTrackInventory" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr auto; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Stock Alert Threshold</span>
+                          <input type="number" min="1" [(ngModel)]="invLowStockThreshold" />
+                          <span style="color: var(--muted);">items</span>
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Low Stock Alert</span>
+                          <input type="checkbox" [(ngModel)]="notifLowStock" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Block Sale When Out of Stock</span>
+                          <input type="checkbox" [(ngModel)]="invBlockOos" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Allow Negative Stock</span>
+                          <input type="checkbox" [(ngModel)]="invAllowNegative" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Default Adjustment Reason</span>
+                          <select [(ngModel)]="invAdjReason">
+                            <option value="Stock Count Variance">Stock Count Variance</option>
+                            <option value="Damaged / Expired">Damaged / Expired</option>
+                            <option value="Restock / Correction">Restock / Correction</option>
+                          </select>
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Default Warehouse</span>
+                          <select [(ngModel)]="invDefaultWarehouse">
+                            <option value="Main Warehouse">Main Warehouse</option>
+                            <option value="Branch A Warehouse">Branch A Warehouse</option>
+                            <option value="Branch B Warehouse">Branch B Warehouse</option>
+                          </select>
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="table-card" style="padding: 16px 18px;">
+                      <strong style="font-size: 14px; display: block; margin-bottom: 12px;">🧮 Inventory Valuation</strong>
+                      <div style="display: grid; gap: 9px; font-size: 12.5px;">
+                        <label style="display: grid; grid-template-columns: 165px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Valuation Method</span>
+                          <select [(ngModel)]="invValuationMethod">
+                            <option value="FIFO">FIFO (First In, First Out)</option>
+                            <option value="AVG">Weighted Average Cost</option>
+                          </select>
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Cost Update Method</span>
+                          <select [(ngModel)]="invCostUpdate">
+                            <option value="Average Cost">Average Cost</option>
+                            <option value="Last Purchase Price">Last Purchase Price</option>
+                          </select>
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Include Tax in Cost</span>
+                          <input type="checkbox" [(ngModel)]="invIncludeTaxInCost" style="width: 18px; height: 18px;" />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="table-card" style="padding: 16px 18px;">
+                      <strong style="font-size: 14px; display: block; margin-bottom: 12px;">↻ Stock Reorder</strong>
+                      <div style="display: grid; gap: 9px; font-size: 12.5px;">
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Enable Reorder Suggestion</span>
+                          <input type="checkbox" [(ngModel)]="invReorderEnabled" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr auto; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Reorder Level</span>
+                          <input type="number" min="1" [(ngModel)]="invReorderLevel" />
+                          <span style="color: var(--muted);">items</span>
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr auto; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Reorder Quantity</span>
+                          <input type="number" min="1" [(ngModel)]="invReorderQty" />
+                          <span style="color: var(--muted);">items</span>
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Auto Create Purchase Order</span>
+                          <input type="checkbox" [(ngModel)]="invAutoPo" style="width: 18px; height: 18px;" />
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Right Column -->
+                  <div style="display: grid; gap: 16px;">
+                    <div class="table-card" style="padding: 16px 18px;">
+                      <strong style="font-size: 14px; display: block; margin-bottom: 12px;">🏪 Stock Management</strong>
+                      <div style="display: grid; gap: 9px; font-size: 12.5px;">
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Auto Update Stock</span>
+                          <input type="checkbox" [(ngModel)]="invAutoUpdate" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Reserve Stock on Hold Cart (F4)</span>
+                          <input type="checkbox" [(ngModel)]="invReserveHold" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                          <span style="color: #475569; font-weight: 600;">Expiry Date Tracking</span>
+                          <input type="checkbox" [(ngModel)]="invExpiryTracking" style="width: 18px; height: 18px;" />
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr auto; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Expiry Warning Days</span>
+                          <input type="number" min="1" [(ngModel)]="invExpiryDays" />
+                          <span style="color: var(--muted);">days</span>
+                        </label>
+                        <label style="display: grid; grid-template-columns: 165px 1fr; align-items: center; gap: 8px;">
+                          <span style="color: #475569; font-weight: 600;">Stock Transfer Approval</span>
+                          <select [(ngModel)]="invTransferApproval">
+                            <option value="Manager Approval Required">Manager Approval Required</option>
+                            <option value="Auto Approve">Auto Approve</option>
+                          </select>
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="table-card" style="padding: 16px 18px;">
+                      <strong style="font-size: 14px; display: block; margin-bottom: 12px;">▌║█ Barcode and Label</strong>
+                      <div style="display: grid; grid-template-columns: 1fr 145px; gap: 14px; align-items: center;">
+                        <div style="display: grid; gap: 9px; font-size: 12.5px;">
+                          <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                            <span style="color: #475569; font-weight: 600;">Auto Generate Barcode</span>
+                            <input type="checkbox" [(ngModel)]="invAutoBarcode" style="width: 18px; height: 18px;" />
+                          </label>
+                          <label style="display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px;">
+                            <span style="color: #475569; font-weight: 600;">Barcode Prefix</span>
+                            <input type="text" [(ngModel)]="invBarcodePrefix" />
+                          </label>
+                          <label style="display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px;">
+                            <span style="color: #475569; font-weight: 600;">Format</span>
+                            <select [(ngModel)]="invBarcodeFormat">
+                              <option value="Code128">Code128</option>
+                              <option value="EAN-13">EAN-13</option>
+                              <option value="QR Code">QR Code</option>
+                            </select>
+                          </label>
+                          <label style="display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px;">
+                            <span style="color: #475569; font-weight: 600;">Label Template</span>
+                            <select [(ngModel)]="invLabelTemplate">
+                              <option value="Standard Label">Standard Label</option>
+                              <option value="Price Tag (40x30mm)">Price Tag (40×30mm)</option>
+                            </select>
+                          </label>
+                        </div>
+                        <div style="text-align: center; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px;">
+                          <div style="font-family: monospace; font-size: 26px; letter-spacing: -2px; line-height: 1; margin-bottom: 4px;">▌│█║▌║█│</div>
+                          <div style="font-size: 11px; color: #334155; margin-bottom: 8px;">{{ invBarcodePrefix }}12345678</div>
+                          <button type="button" class="btn-blue" style="width: 100%; font-size: 11px; padding: 5px 8px;" (click)="notify('Sent test barcode label to printer.')">🖨 Print Test Label</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="table-card" style="padding: 14px 16px;">
+                      <strong style="font-size: 13.5px; display: block; margin-bottom: 10px;">📊 Inventory Summary</strong>
+                      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
+                        <div class="kpi-card blue" style="padding: 10px 12px;"><div class="kpi-emoji" style="font-size: 20px;">📦</div><div><div class="kpi-val" style="font-size: 16px;">{{ totalStockUnits() | number:'1.0-0' }}</div><div class="kpi-lbl">Total Stock</div></div></div>
+                        <div class="kpi-card green" style="padding: 10px 12px;"><div class="kpi-emoji" style="font-size: 20px;">⚠</div><div><div class="kpi-val" style="font-size: 16px;">{{ lowStockProductsCount() }}</div><div class="kpi-lbl">Low Stock Items</div></div></div>
+                        <div class="kpi-card purple" style="padding: 10px 12px;"><div class="kpi-emoji" style="font-size: 20px;">⏳</div><div><div class="kpi-val" style="font-size: 16px;">0</div><div class="kpi-lbl">Expired Items</div></div></div>
+                        <div class="kpi-card orange" style="padding: 10px 12px;"><div class="kpi-emoji" style="font-size: 20px;">⇄</div><div><div class="kpi-val" style="font-size: 16px;">{{ pendingTransfersCount() }}</div><div class="kpi-lbl">Pending Transfer</div></div></div>
+                      </div>
+                    </div>
                   </div>
                 </section>
               } @else if (settingsTab() === 'notifications') {
-                <section class="table-card" style="padding: 18px; margin-bottom: 16px;">
-                  <strong style="font-size: 14px; display: block; margin-bottom: 12px;">🔔 Notification Channels</strong>
-                  <div style="display: grid; gap: 10px; font-size: 13px; max-width: 420px;">
-                    <label style="display: flex; justify-content: space-between;"><span>Email Notifications</span><input type="checkbox" [(ngModel)]="notifEmail" /></label>
-                    <label style="display: flex; justify-content: space-between;"><span>SMS Notifications</span><input type="checkbox" [(ngModel)]="notifSms" /></label>
-                    <label style="display: flex; justify-content: space-between;"><span>Low Stock Alert</span><input type="checkbox" [(ngModel)]="notifLowStock" /></label>
-                    <label style="display: flex; justify-content: space-between;"><span>Promotion Alert</span><input type="checkbox" [(ngModel)]="notifPromo" /></label>
-                    <label style="display: flex; justify-content: space-between;"><span>System Alert</span><input type="checkbox" [(ngModel)]="notifSystem" /></label>
+                <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; margin-bottom: 16px;">
+                  <!-- 1. Notification Channels -->
+                  <div class="table-card" style="padding: 16px 18px;">
+                    <strong style="font-size: 14px; display: block; margin-bottom: 12px;">🔔 Notification Channels</strong>
+                    <div style="display: grid; gap: 12px; font-size: 13px;">
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>✉ Email Notifications</strong><div style="font-size: 11.5px; color: var(--muted);">Receive notifications via email</div></div>
+                        <input type="checkbox" [(ngModel)]="notifEmail" style="width: 18px; height: 18px;" />
+                      </label>
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>💬 SMS Notifications</strong><div style="font-size: 11.5px; color: var(--muted);">Receive notifications via SMS</div></div>
+                        <input type="checkbox" [(ngModel)]="notifSms" style="width: 18px; height: 18px;" />
+                      </label>
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>🔔 Push Notifications</strong><div style="font-size: 11.5px; color: var(--muted);">Receive browser &amp; mobile push alerts</div></div>
+                        <input type="checkbox" [(ngModel)]="notifPush" style="width: 18px; height: 18px;" />
+                      </label>
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>🖥 In-App Notifications</strong><div style="font-size: 11.5px; color: var(--muted);">Show notifications inside the portal</div></div>
+                        <input type="checkbox" [(ngModel)]="notifInApp" style="width: 18px; height: 18px;" />
+                      </label>
+                    </div>
+                  </div>
+
+                  <!-- 2. Notification Events -->
+                  <div class="table-card" style="padding: 16px 18px;">
+                    <strong style="font-size: 14px; display: block; margin-bottom: 12px;">⚙ Notification Events</strong>
+                    <div style="display: grid; gap: 10px; font-size: 13px;">
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>🛒 New Order</strong><span style="font-size: 11.5px; color: var(--muted); margin-left: 8px;">Notify when a new sales order is created</span></div>
+                        <input type="checkbox" [(ngModel)]="notifEventNewOrder" style="width: 18px; height: 18px;" />
+                      </label>
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>📦 Low Stock Alert</strong><span style="font-size: 11.5px; color: var(--muted); margin-left: 8px;">Notify when stock is below threshold</span></div>
+                        <input type="checkbox" [(ngModel)]="notifLowStock" style="width: 18px; height: 18px;" />
+                      </label>
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>⚠ Expired Product</strong><span style="font-size: 11.5px; color: var(--muted); margin-left: 8px;">Notify about expiring products</span></div>
+                        <input type="checkbox" [(ngModel)]="notifEventExpiry" style="width: 18px; height: 18px;" />
+                      </label>
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>🚚 Purchase Received</strong><span style="font-size: 11.5px; color: var(--muted); margin-left: 8px;">Notify when purchase goods arrive</span></div>
+                        <input type="checkbox" [(ngModel)]="notifEventPurchase" style="width: 18px; height: 18px;" />
+                      </label>
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>💲 Payment Received</strong><span style="font-size: 11.5px; color: var(--muted); margin-left: 8px;">Notify when payment is completed</span></div>
+                        <input type="checkbox" [(ngModel)]="notifEventPayment" style="width: 18px; height: 18px;" />
+                      </label>
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>ℹ System Update</strong><span style="font-size: 11.5px; color: var(--muted); margin-left: 8px;">Maintenance and platform updates</span></div>
+                        <input type="checkbox" [(ngModel)]="notifSystem" style="width: 18px; height: 18px;" />
+                      </label>
+                    </div>
+                  </div>
+
+                  <!-- 3. Notification Preferences -->
+                  <div class="table-card" style="padding: 16px 18px;">
+                    <strong style="font-size: 14px; display: block; margin-bottom: 12px;">🕒 Notification Preferences</strong>
+                    <div style="display: grid; gap: 10px; font-size: 12.5px;">
+                      <label style="display: grid; grid-template-columns: 165px 1fr auto; align-items: center; gap: 8px;">
+                        <span style="color: #475569; font-weight: 600;">Low Stock Threshold</span>
+                        <input type="number" min="1" [(ngModel)]="invLowStockThreshold" />
+                        <span style="color: var(--muted);">items</span>
+                      </label>
+                      <label style="display: grid; grid-template-columns: 165px 1fr auto; align-items: center; gap: 8px;">
+                        <span style="color: #475569; font-weight: 600;">Alert Before Expiry</span>
+                        <input type="number" min="1" [(ngModel)]="invExpiryDays" />
+                        <span style="color: var(--muted);">days</span>
+                      </label>
+                      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                          <input type="checkbox" [(ngModel)]="notifDailySummary" style="width: 18px; height: 18px;" />
+                          <span style="color: #475569; font-weight: 600;">Daily Summary Report at</span>
+                        </label>
+                        <select [(ngModel)]="notifSummaryTime" style="max-width: 130px;">
+                          <option value="07:00 AM">07:00 AM</option>
+                          <option value="08:00 AM">08:00 AM</option>
+                          <option value="09:00 AM">09:00 AM</option>
+                          <option value="06:00 PM">06:00 PM</option>
+                        </select>
+                      </div>
+                      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                          <input type="checkbox" [(ngModel)]="notifPendingReminder" style="width: 18px; height: 18px;" />
+                          <span style="color: #475569; font-weight: 600;">Pending Order Reminder every</span>
+                        </label>
+                        <select [(ngModel)]="notifReminderInterval" style="max-width: 130px;">
+                          <option value="12 hours">12 hours</option>
+                          <option value="1 day">1 day</option>
+                          <option value="2 days">2 days</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 4. Notification Recipients -->
+                  <div class="table-card" style="padding: 16px 18px;">
+                    <strong style="font-size: 14px; display: block; margin-bottom: 12px;">✉ Notification Recipients</strong>
+                    <div style="display: grid; gap: 10px; font-size: 12.5px;">
+                      <label style="display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 8px;">
+                        <span style="color: #475569; font-weight: 600;">Admin Email</span>
+                        <input type="email" [(ngModel)]="notifAdminEmail" placeholder="admin@abctrading.com" />
+                      </label>
+                      <label style="display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 8px;">
+                        <span style="color: #475569; font-weight: 600;">Manager Email</span>
+                        <input type="email" [(ngModel)]="notifManagerEmail" placeholder="manager@abctrading.com" />
+                      </label>
+                      <label style="display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 8px;">
+                        <span style="color: #475569; font-weight: 600;">Sales Team</span>
+                        <input type="email" [(ngModel)]="notifSalesEmail" placeholder="sales@abctrading.com" />
+                      </label>
+                      <div style="font-size: 11px; color: #64748b; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px;">
+                        🔒 SMTP credentials and SMS API keys are stored securely on the backend worker and are never exposed in the browser.
+                      </div>
+                    </div>
                   </div>
                 </section>
               } @else {
+                <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; margin-bottom: 16px;">
+                  <!-- 1. Authentication & Access (Keycloak-enforced) -->
+                  <div class="table-card" style="padding: 16px 18px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                      <strong style="font-size: 14px;">🛡 Authentication &amp; Access</strong>
+                      <span class="status-pill" style="background: #e0e7ff; color: #3730a3; font-size: 10.5px;">🔑 Enforced by Keycloak</span>
+                    </div>
+                    <div style="font-size: 11px; color: #3730a3; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 7px; padding: 6px 9px; margin-bottom: 10px;">
+                      2FA (OTP), password rules, brute-force lockout, and login sessions are enforced by <strong>Keycloak</strong>. Manage these policies in the Keycloak Realm Admin Console (<code>:8080</code>).
+                    </div>
+                    <div style="display: grid; gap: 11px; font-size: 12.5px;">
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>Two-Factor Authentication (2FA)</strong><div style="font-size: 11px; color: var(--muted);">Require 2FA for all users</div></div>
+                        <input type="checkbox" [(ngModel)]="secTwoFactor" style="width: 18px; height: 18px;" />
+                      </label>
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>Password Policy</strong><div style="font-size: 11px; color: var(--muted);">Enforce strong password policy</div></div>
+                        <input type="checkbox" [(ngModel)]="secPasswordEnforced" style="width: 18px; height: 18px;" />
+                      </label>
+                      <label style="display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: 8px;">
+                        <div><strong>Session Timeout</strong><div style="font-size: 11px; color: var(--muted);">Auto logout inactive users</div></div>
+                        <select [(ngModel)]="secSessionTimeout">
+                          <option value="1 Hour">1 Hour</option>
+                          <option value="4 Hours">4 Hours</option>
+                          <option value="8 Hours">8 Hours</option>
+                          <option value="24 Hours">24 Hours</option>
+                        </select>
+                      </label>
+                      <label style="display: grid; grid-template-columns: 1fr 100px auto; align-items: center; gap: 8px;">
+                        <div><strong>Max Login Attempts</strong><div style="font-size: 11px; color: var(--muted);">Lock account after failed attempts</div></div>
+                        <input type="number" min="1" max="20" [(ngModel)]="secMaxAttempts" />
+                        <span style="color: var(--muted);">times</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <!-- 2. User Access Control (ASP.NET Core-enforced) -->
+                  <div class="table-card" style="padding: 16px 18px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                      <strong style="font-size: 14px;">👥 User Access Control</strong>
+                      <span class="status-pill active" style="font-size: 10.5px;">⚙ Enforced by ASP.NET Core</span>
+                    </div>
+                    <div style="font-size: 11px; color: #065f46; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 7px; padding: 6px 9px; margin-bottom: 10px;">
+                      Tenant (<code>BusinessId</code>), branch (<code>BranchId</code>), role, and permission authorization are enforced by <strong>ASP.NET Core</strong> APIs.
+                    </div>
+                    <div style="display: grid; gap: 11px; font-size: 12.5px;">
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>Allow Multiple Login</strong><div style="font-size: 11px; color: var(--muted);">Allow login from multiple devices</div></div>
+                        <input type="checkbox" [(ngModel)]="secAllowMultiLogin" style="width: 18px; height: 18px;" />
+                      </label>
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>IP Restriction</strong><div style="font-size: 11px; color: var(--muted);">Restrict access by IP address</div></div>
+                        <input type="checkbox" [(ngModel)]="secIpRestriction" style="width: 18px; height: 18px;" />
+                      </label>
+                      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                        <div><strong>Access to Modules</strong><div style="font-size: 11px; color: var(--muted);">Control module access by role</div></div>
+                        <button type="button" class="btn-outline" style="padding: 5px 12px; font-size: 12px;" (click)="activeNav.set('users')">👥 Manage Roles</button>
+                      </div>
+                      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                        <div><strong>User Permissions</strong><div style="font-size: 11px; color: var(--muted);">Set detailed permissions</div></div>
+                        <button type="button" class="btn-outline" style="padding: 5px 12px; font-size: 12px;" (click)="notify('All ' + permissions().length + ' owner permissions granted.')">🛡 Manage Permissions</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 3. Data Protection -->
+                  <div class="table-card" style="padding: 16px 18px;">
+                    <strong style="font-size: 14px; display: block; margin-bottom: 12px;">🗄 Data Protection</strong>
+                    <div style="display: grid; gap: 11px; font-size: 12.5px;">
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>Encrypt Sensitive Data</strong><div style="font-size: 11px; color: var(--muted);">Encrypt sensitive information at rest</div></div>
+                        <input type="checkbox" [(ngModel)]="secEncryptData" style="width: 18px; height: 18px;" />
+                      </label>
+                      <label style="display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: 8px;">
+                        <div><strong>Backup Frequency</strong><div style="font-size: 11px; color: var(--muted);">Automatic database backup</div></div>
+                        <select [(ngModel)]="secBackupFreq">
+                          <option value="Daily">Daily</option>
+                          <option value="Weekly">Weekly</option>
+                          <option value="Manual">Manual</option>
+                        </select>
+                      </label>
+                      <label style="display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: 8px;">
+                        <div><strong>Backup Retention</strong><div style="font-size: 11px; color: var(--muted);">Keep backups for</div></div>
+                        <select [(ngModel)]="backupRetention">
+                          <option value="7 Days">7 Days</option>
+                          <option value="30 Days">30 Days</option>
+                          <option value="90 Days">90 Days</option>
+                        </select>
+                      </label>
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>Data Export Permission</strong><div style="font-size: 11px; color: var(--muted);">Allow external backup &amp; CSV export</div></div>
+                        <input type="checkbox" [(ngModel)]="secAllowExport" style="width: 18px; height: 18px;" />
+                      </label>
+                    </div>
+                  </div>
+
+                  <!-- 4. Activity & Security Logs -->
+                  <div class="table-card" style="padding: 16px 18px;">
+                    <strong style="font-size: 14px; display: block; margin-bottom: 12px;">📋 Activity &amp; Security Logs</strong>
+                    <div style="display: grid; gap: 11px; font-size: 12.5px;">
+                      <label style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div><strong>Enable Activity Log</strong><div style="font-size: 11px; color: var(--muted);">Track all user activities</div></div>
+                        <input type="checkbox" [(ngModel)]="secActivityLog" style="width: 18px; height: 18px;" />
+                      </label>
+                      <label style="display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: 8px;">
+                        <div><strong>Log Retention Period</strong><div style="font-size: 11px; color: var(--muted);">Archive audit logs automatically</div></div>
+                        <select [(ngModel)]="secLogRetention">
+                          <option value="30 Days">30 Days</option>
+                          <option value="90 Days">90 Days</option>
+                          <option value="365 Days">365 Days</option>
+                        </select>
+                      </label>
+                      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                        <div><strong>Show Login History</strong><div style="font-size: 11px; color: var(--muted);">View user login &amp; audit trail</div></div>
+                        <button type="button" class="btn-outline" style="padding: 5px 12px; font-size: 12px;" (click)="notify('Audit logs available in Admin Portal (http://localhost:4202).')">🕒 View Logs</button>
+                      </div>
+                      <button type="button" class="btn-blue" style="margin-top: 2px; font-size: 12px; padding: 7px 12px;" (click)="triggerBackupNow()">💾 Backup Database to External Device</button>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- Live Owner Permissions & System Health -->
                 <div class="grid-2" style="margin-bottom: 16px;">
-                  <section class="table-card" style="padding: 18px;">
-                    <h3 style="margin: 0 0 8px;">Owner Permissions (All Granted)</h3>
+                  <section class="table-card" style="padding: 16px 18px;">
+                    <h3 style="margin: 0 0 8px; font-size: 13.5px;">Owner Permissions (All Granted)</h3>
                     @for (perm of permissions(); track perm) { <code class="perm-pill">✓ {{ perm }}</code> }
                   </section>
-                  <section class="table-card" style="padding: 18px;">
-                    <h3 style="margin: 0 0 8px;">Modules &amp; Outbox (Pending: {{ outbox()?.totalPending ?? 0 }})</h3>
+                  <section class="table-card" style="padding: 16px 18px;">
+                    <h3 style="margin: 0 0 8px; font-size: 13.5px;">Modules &amp; Outbox (Pending: {{ outbox()?.totalPending ?? 0 }})</h3>
                     @for (m of modules(); track m.path) {
-                      <div style="display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f1f5f9;">
+                      <div style="display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #f1f5f9; font-size: 12.5px;">
                         <strong>{{ m.label }}</strong>
                         <span class="status-pill" [class.active]="m.status === 'healthy'" [class.inactive]="m.status !== 'healthy'">{{ m.status }}</span>
                       </div>
@@ -2563,7 +3271,9 @@ const DEMO_BUSINESS_ID = '01a29780-7a0b-76c6-b709-60a7e3e6b127';
 
               <!-- Bottom Action Bar -->
               <section class="table-card" style="padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: #eff6ff; border-color: #bfdbfe;">
-                <span style="font-size: 13px; color: #1e40af;">ℹ System settings will take effect immediately after saving.</span>
+                <span style="font-size: 13px; color: #1e40af;">
+                  ℹ {{ settingsTab() === 'company' ? 'Company settings will be applied to all stores and branches under this company.' : 'System settings will take effect immediately after saving.' }}
+                </span>
                 <div style="display: flex; gap: 10px;">
                   <button type="button" class="btn-outline" (click)="resetSystemSettings()">↻ Reset</button>
                   <button type="button" class="btn-blue" (click)="saveSystemSettings()">💾 Save Changes</button>
@@ -5414,28 +6124,187 @@ export class AppComponent implements OnInit {
 
   notifEmail = true;
   notifSms = true;
+  notifPush = true;
+  notifInApp = true;
   notifLowStock = true;
   notifPromo = true;
   notifSystem = true;
+  notifEventNewOrder = true;
+  notifEventExpiry = true;
+  notifEventPurchase = true;
+  notifEventPayment = true;
+  notifDailySummary = true;
+  notifSummaryTime = '08:00 AM';
+  notifPendingReminder = true;
+  notifReminderInterval = '1 day';
+  notifAdminEmail = 'admin@abctrading.com';
+  notifManagerEmail = 'manager@abctrading.com';
+  notifSalesEmail = 'sales@abctrading.com';
 
   secSessionTimeout = '8 Hours';
   secPasswordPolicy = 'Strong';
+  secPasswordEnforced = true;
   secMaxAttempts = '5';
   secTwoFactor = false;
   secAllowMultiLogin = true;
+  secIpRestriction = false;
+  secEncryptData = true;
+  secBackupFreq = 'Daily';
+  secAllowExport = true;
+  secActivityLog = true;
+  secLogRetention = '90 Days';
 
   salesRequireShift = true;
   salesAutoPrint = false;
   salesAllowDiscount = true;
+  salesDocPrefix = 'SL-';
+  salesInvPrefix = 'INV-';
+  salesQtPrefix = 'QT-';
+  salesPriceList = 'Retail Price';
+  salesTaxType = 'Inclusive';
+  salesRounding = '2dec';
+  salesAllowNegative = false;
+  salesReceiptTemplate = 'Standard Receipt (80mm)';
+  salesInvoiceTemplate = 'Standard Invoice (A4)';
+  salesReceiptHeader = 'Thank you for shopping with us!';
+  salesReceiptFooter = 'Have a nice day!';
+  payCash = true;
+  payCard = true;
+  payBank = true;
+  payMobile = true;
+  payCheque = false;
+  salesDefaultPayment = 'Cash';
+  salesAllowPartial = true;
+  salesRequirePayment = false;
+  salesCreditDueDays = 30;
+  salesLoyaltyEnabled = true;
+  salesMaxDiscountPct = 50;
+  salesApprovalThreshold = 30;
+  salesRequireManagerApproval = true;
 
   invBlockOos = true;
   invReserveHold = true;
   invLowStockThreshold = 5;
+  invTrackInventory = true;
+  invAllowNegative = false;
+  invAdjReason = 'Stock Count Variance';
+  invDefaultWarehouse = 'Main Warehouse';
+  invValuationMethod = 'FIFO';
+  invCostUpdate = 'Average Cost';
+  invIncludeTaxInCost = false;
+  invReorderEnabled = true;
+  invReorderLevel = 5;
+  invReorderQty = 50;
+  invAutoPo = false;
+  invAutoUpdate = true;
+  invExpiryTracking = true;
+  invExpiryDays = 30;
+  invTransferApproval = 'Manager Approval Required';
+  invAutoBarcode = true;
+  invBarcodePrefix = 'PRD-';
+  invBarcodeFormat = 'Code128';
+  invLabelTemplate = 'Standard Label';
 
   backupRetention = '30 Days';
   readonly lastBackupAt = signal('Dec 26, 2026 09:00 AM');
+  readonly lastBackupChecksum = signal('');
+
+  // Company Settings & Logo state
+  readonly csCompanyId = signal('');
+  csName = 'Demo Retail Group';
+  csCode = 'DRG001';
+  csDescription = 'Leading retailer of quality products across Cambodia.';
+  csCurrency = 'USD';
+  csTaxId = 'TAX-00123456';
+  csPhone = '+855 12 345 678';
+  csEmail = 'info@abcretail.com';
+  csWebsite = 'https://www.abcretail.com';
+  csAddress1 = 'No. 123, Monivong Blvd.';
+  csAddress2 = 'Sangkat Phsar Thmey';
+  csCity = 'Phnom Penh';
+  csState = 'Phnom Penh';
+  csPostal = '12000';
+  csCountry = 'Cambodia';
+  readonly csLogoUrl = signal<string>(localStorage.getItem('company_logo_default') ?? '');
+
+  selectCompanyForSettings(c: CompanyRow): void {
+    this.csCompanyId.set(c.id);
+    this.csName = c.name;
+    this.csCode = c.code;
+    this.csCurrency = c.currencyCode || 'USD';
+    this.csTaxId = c.taxId || '';
+    const savedLogo = localStorage.getItem(`company_logo_${c.id}`) ?? '';
+    this.csLogoUrl.set(savedLogo);
+    this.notify(`Loaded "${c.name}" into Company Settings.`);
+  }
+
+  onCompanyLogoSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      this.alertMessage.set('Please upload a PNG, JPG, or WebP image.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      this.alertMessage.set('Logo file must be 5 MB or smaller.');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    const key = this.csCompanyId() ? `company_logo_${this.csCompanyId()}` : 'company_logo_default';
+
+    this.http
+      .post<{ bucket: string; key: string; url: string }>(`${API_GATEWAY_BASE_URL}/media/upload?folder=logos`, formData)
+      .subscribe({
+        next: (res) => {
+          const fullUrl = `http://localhost:5000${res.url}`;
+          this.csLogoUrl.set(fullUrl);
+          localStorage.setItem(key, fullUrl);
+          this.notify(`Logo uploaded to Object Storage (${res.key})!`);
+        },
+        error: () => {
+          // Graceful fallback to local preview if S3 is unavailable
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = String(reader.result ?? '');
+            this.csLogoUrl.set(dataUrl);
+            localStorage.setItem(key, dataUrl);
+            this.notify(`Preview saved locally (S3 object storage offline).`);
+          };
+          reader.readAsDataURL(file);
+        },
+      });
+    input.value = '';
+  }
+
+  removeCompanyLogo(): void {
+    const key = this.csCompanyId() ? `company_logo_${this.csCompanyId()}` : 'company_logo_default';
+    localStorage.removeItem(key);
+    this.csLogoUrl.set('');
+    this.notify('Company logo removed.');
+  }
 
   saveSystemSettings(): void {
+    if (this.settingsTab() === 'company' && this.csCompanyId()) {
+      this.http
+        .put(`${API_GATEWAY_BASE_URL}/business/companies/${this.csCompanyId()}`, {
+          code: this.csCode.trim(),
+          name: this.csName.trim(),
+          taxId: this.csTaxId.trim() || null,
+          currencyCode: this.csCurrency,
+          timeZone: this.sysTimeZone,
+          isActive: true,
+        })
+        .subscribe({
+          next: () => {
+            this.notify(`Saved company settings for "${this.csName}" to PostgreSQL!`);
+            this.loadAll();
+          },
+          error: (err) => this.alertMessage.set(err?.error?.error ?? 'Failed to save company settings to PostgreSQL.'),
+        });
+      return;
+    }
     const payload = {
       sysName: this.sysName,
       sysCurrency: this.sysCurrency,
@@ -5490,9 +6359,35 @@ export class AppComponent implements OnInit {
   }
 
   triggerBackupNow(): void {
-    const now = new Date().toLocaleString('en-US', { month: 'short', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    this.lastBackupAt.set(now);
-    this.notify(`Backup completed successfully at ${now}.`);
+    this.notify('Generating live database backup for external device...');
+    this.http
+      .get(`${API_GATEWAY_BASE_URL}/system/backup/download`, {
+        responseType: 'blob',
+        observe: 'response',
+      })
+      .subscribe({
+        next: (res) => {
+          const blob = res.body;
+          if (!blob) {
+            this.alertMessage.set('Backup returned an empty file.');
+            return;
+          }
+          const checksum = res.headers.get('X-Backup-Checksum-Sha256') ?? '';
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `store_management_backup_${stamp}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+
+          const now = new Date().toLocaleString('en-US', { month: 'short', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+          this.lastBackupAt.set(now);
+          this.lastBackupChecksum.set(checksum);
+          this.notify(`Backup downloaded! Save to your external drive or USB device.`);
+        },
+        error: () => this.alertMessage.set('Failed to generate backup. Make sure Store.Api and PostgreSQL are running.'),
+      });
   }
 
   notify(msg: string): void {

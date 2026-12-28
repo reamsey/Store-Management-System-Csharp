@@ -136,6 +136,139 @@ syncGroup.MapGet("/outbox", async (
     });
 });
 
+// Database backup download endpoint (portable JSON snapshot with SHA-256 integrity checksum)
+app.MapGet("/api/v1/system/backup/download", async (
+    IdentityAccessDbContext identityDb,
+    BusinessDbContext businessDb,
+    ProductDbContext productDb,
+    InventoryDbContext inventoryDb,
+    PurchaseDbContext purchaseDb,
+    SalesPaymentDbContext salesDb,
+    HttpResponse response,
+    CancellationToken ct) =>
+{
+    var timestamp = DateTimeOffset.UtcNow;
+    var snapshot = new
+    {
+        backupVersion = "1.0",
+        application = "Store Management System",
+        createdAtUtc = timestamp,
+        schemas = new
+        {
+            identity_access = new
+            {
+                users = await identityDb.Users.AsNoTracking().ToListAsync(ct),
+                roles = await identityDb.Roles.AsNoTracking().ToListAsync(ct),
+                permissions = await identityDb.Permissions.AsNoTracking().ToListAsync(ct)
+            },
+            business = new
+            {
+                companies = await businessDb.Companies.AsNoTracking().ToListAsync(ct),
+                stores = await businessDb.Stores.AsNoTracking().ToListAsync(ct),
+                branches = await businessDb.Branches.AsNoTracking().ToListAsync(ct)
+            },
+            product = new
+            {
+                categories = await productDb.Categories.AsNoTracking().ToListAsync(ct),
+                products = await productDb.Products.AsNoTracking().ToListAsync(ct)
+            },
+            inventory = new
+            {
+                warehouses = await inventoryDb.Warehouses.AsNoTracking().ToListAsync(ct),
+                balances = await inventoryDb.StockBalances.AsNoTracking().ToListAsync(ct),
+                movements = await inventoryDb.StockMovements.AsNoTracking().ToListAsync(ct)
+            },
+            purchase = new
+            {
+                suppliers = await purchaseDb.Suppliers.AsNoTracking().ToListAsync(ct),
+                orders = await purchaseDb.PurchaseOrders.AsNoTracking().Include(o => o.Items).Include(o => o.Invoices).ToListAsync(ct)
+            },
+            sales_payment = new
+            {
+                shifts = await salesDb.CashierShifts.AsNoTracking().ToListAsync(ct),
+                sales = await salesDb.Sales.AsNoTracking().Include(s => s.Items).Include(s => s.Payments).ToListAsync(ct)
+            }
+        }
+    };
+
+    var jsonBytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+        snapshot,
+        new System.Text.Json.JsonSerializerOptions { WriteIndented = true, ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles });
+
+    var sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(jsonBytes));
+    var fileName = $"store_management_backup_{timestamp:yyyyMMdd_HHmmss}.json";
+
+    response.Headers.Append("X-Backup-Checksum-Sha256", sha256);
+    response.Headers.Append("Access-Control-Expose-Headers", "X-Backup-Checksum-Sha256, Content-Disposition");
+
+    return Results.File(jsonBytes, "application/json", fileName);
+}).WithTags("System Backup");
+
+// Object Storage (SeaweedFS S3 / MinIO-compatible) media upload & proxy endpoints
+var s3Endpoint = (builder.Configuration["MinIO:Endpoint"] ?? "http://localhost:9000").TrimEnd('/');
+if (!s3Endpoint.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+    s3Endpoint = $"http://{s3Endpoint}";
+
+var mediaGroup = app.MapGroup("/api/v1/media").WithTags("Media Storage");
+
+mediaGroup.MapPost("/upload", async (IFormFile file, string? folder, CancellationToken ct) =>
+{
+    if (file is null || file.Length == 0)
+        return Results.BadRequest(new { error = "File is required." });
+
+    var allowedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/png", "image/jpeg", "image/webp"
+    };
+    if (!allowedTypes.Contains(file.ContentType))
+        return Results.BadRequest(new { error = "Only PNG, JPG, and WebP images are allowed." });
+
+    if (file.Length > 5 * 1024 * 1024)
+        return Results.BadRequest(new { error = "File size must be 5 MB or less." });
+
+    var safeFolder = string.IsNullOrWhiteSpace(folder) ? "logos" : new string(folder.Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_').ToArray());
+    var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+    if (string.IsNullOrEmpty(ext)) ext = file.ContentType switch { "image/png" => ".png", "image/webp" => ".webp", _ => ".jpg" };
+    var key = $"{safeFolder}/{Guid.CreateVersion7()}{ext}";
+    const string bucket = "store-media";
+
+    using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+    // Ensure bucket exists (idempotent PUT on SeaweedFS S3)
+    await httpClient.PutAsync($"{s3Endpoint}/{bucket}", content: null, ct);
+
+    await using var stream = file.OpenReadStream();
+    using var putContent = new StreamContent(stream);
+    putContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType);
+
+    var putRes = await httpClient.PutAsync($"{s3Endpoint}/{bucket}/{key}", putContent, ct);
+    if (!putRes.IsSuccessStatusCode)
+        return Results.Problem($"Object storage upload failed ({(int)putRes.StatusCode}). Ensure store-s3 is running at {s3Endpoint}.");
+
+    return Results.Ok(new
+    {
+        bucket,
+        key,
+        contentType = file.ContentType,
+        size = file.Length,
+        url = $"/api/v1/media/{bucket}/{key}"
+    });
+}).DisableAntiforgery();
+
+mediaGroup.MapGet("/{bucket}/{**key}", async (string bucket, string key, CancellationToken ct) =>
+{
+    if (bucket.Contains("..") || key.Contains(".."))
+        return Results.BadRequest(new { error = "Invalid object path." });
+
+    using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+    var getRes = await httpClient.GetAsync($"{s3Endpoint}/{bucket}/{key}", ct);
+    if (!getRes.IsSuccessStatusCode)
+        return Results.NotFound(new { error = "Media object not found." });
+
+    var bytes = await getRes.Content.ReadAsByteArrayAsync(ct);
+    var contentType = getRes.Content.Headers.ContentType?.ToString() ?? "application/octet-stream";
+    return Results.File(bytes, contentType);
+});
+
 // Map all 6 Phase-1 modules
 app.MapIdentityAccessEndpoints();
 app.MapBusinessEndpoints();

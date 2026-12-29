@@ -32,11 +32,20 @@ public static class Permissions
 public static class Roles
 {
     public const string SuperAdmin = "Super Admin";
+    public const string PlatformAdmin = "Platform Admin";
+    public const string SupportAdmin = "Support Admin";
+    public const string CompanyOwner = "Company Owner";
+    public const string CompanyManager = "Company Manager";
+    public const string BranchManager = "Branch Manager";
+    public const string Cashier = "Cashier";
+    public const string InventoryStaff = "Inventory Staff";
+    public const string PurchasingStaff = "Purchasing Staff";
+    public const string Accountant = "Accountant";
+
+    // Legacy aliases retained for backwards compatibility
     public const string BusinessOwner = "Business Owner";
     public const string StoreManager = "Store Manager";
     public const string InventoryManager = "Inventory Manager";
-    public const string Cashier = "Cashier";
-    public const string Accountant = "Accountant";
     public const string SalesStaff = "Sales Staff";
 }
 

@@ -147,6 +147,18 @@ const DEMO_SHIFT_ID = '01a29780-acaa-7925-8614-fbc426062979';
     .app-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 
     /* Top Header */
+    /* Theme Swatch Picker */
+    .swatch-strip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px;
+      border-radius: 999px; background: #f8fafc; border: 1px solid var(--border);
+    }
+    .swatch-btn {
+      width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #cbd5e1;
+      padding: 0; cursor: pointer; transition: transform 0.12s;
+    }
+    .swatch-btn:hover { transform: scale(1.12); }
+    .swatch-btn.active { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--green); }
+
     .topbar {
       height: 58px; background: var(--surface); border-bottom: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between; padding: 0 18px; flex-shrink: 0;
@@ -436,6 +448,18 @@ const DEMO_SHIFT_ID = '01a29780-acaa-7925-8614-fbc426062979';
               ✓ Synced
             }
           </button>
+          <div class="swatch-strip" title="Select POS theme color">
+            @for (t of themes; track t.key) {
+              <button
+                type="button"
+                class="swatch-btn"
+                [class.active]="selectedTheme() === t.key"
+                [style.background]="'linear-gradient(135deg, ' + t.navy + ' 50%, ' + t.accent + ' 50%)'"
+                [title]="t.label"
+                (click)="applyTheme(t.key)">
+              </button>
+            }
+          </div>
           <div class="user-chip">
             <strong>{{ cashierName }}</strong>
             <span>Logged-in Cashier</span>
@@ -1382,7 +1406,35 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly changeDue = computed(() => Math.max(0, (Number(this.cashReceived) || 0) - this.grandTotal()));
   readonly splitCardAmount = computed(() => Math.max(0, this.grandTotal() - (Number(this.splitCashAmount) || 0)));
 
+  readonly themes = [
+    { key: 'navy-blue', label: 'Navy Blue', navy: '#0b1b3a', accent: '#1a73e8', accentDark: '#1558b0', soft: '#eff6ff' },
+    { key: 'white-light', label: 'White (No Color)', navy: '#ffffff', accent: '#1a73e8', accentDark: '#1558b0', soft: '#eff6ff' },
+    { key: 'forest-green', label: 'Forest Green', navy: '#0f2d21', accent: '#16a34a', accentDark: '#15803d', soft: '#e8f7ee' },
+    { key: 'indigo-slate', label: 'Indigo Slate', navy: '#0e1326', accent: '#6366f1', accentDark: '#4f46e5', soft: '#eef2ff' },
+    { key: 'coral-warm', label: 'Coral Warm', navy: '#2c1810', accent: '#ff6634', accentDark: '#e85120', soft: '#fff1eb' },
+    { key: 'charcoal-teal', label: 'Charcoal Teal', navy: '#0f262c', accent: '#0d9488', accentDark: '#0f766e', soft: '#e6f7f5' },
+  ];
+  readonly selectedTheme = signal('forest-green');
+
+  applyTheme(key: string): void {
+    const t = this.themes.find((x) => x.key === key) ?? this.themes[2];
+    this.selectedTheme.set(t.key);
+    localStorage.setItem('pos_portal_theme', t.key);
+    const root = document.documentElement;
+    root.style.setProperty('--green', t.accent);
+    root.style.setProperty('--green-dark', t.accentDark);
+    root.style.setProperty('--green-soft', t.soft);
+    const host = document.querySelector('app-root') as HTMLElement | null;
+    if (host) {
+      host.style.setProperty('--green', t.accent);
+      host.style.setProperty('--green-dark', t.accentDark);
+      host.style.setProperty('--green-soft', t.soft);
+    }
+  }
+
   ngOnInit(): void {
+    const saved = localStorage.getItem('pos_portal_theme');
+    if (saved) this.applyTheme(saved);
     this.updateClock();
     this.clockTimer = setInterval(() => this.updateClock(), 1000);
 

@@ -277,6 +277,12 @@ app.MapInventoryEndpoints();
 app.MapPurchaseEndpoints();
 app.MapSalesPaymentEndpoints();
 
+app.MapPost("/api/v1/identity/seed-roles", async (IServiceProvider sp, ILogger<Program> logger, CancellationToken ct) =>
+{
+    var (rolesAdded, permissionsAdded, linksAdded) = await Store.Api.DatabaseInitializer.SeedRecommendedRolesAsync(sp, logger, ct);
+    return Results.Ok(new { rolesAdded, permissionsAdded, linksAdded, totalRecommendedRoles = 10 });
+}).WithTags("Identity & Access");
+
 if (app.Configuration.GetValue("Database:AutoInitialize", false))
 {
     await Store.Api.DatabaseInitializer.InitializeSchemasAsync(app.Services, app.Logger);
